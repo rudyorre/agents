@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Shellcheck
+        if: runner.os == 'Linux'
+        run: shellcheck install.sh scripts/*.sh
+
+      - name: Validate skills
+        run: scripts/validate.sh
+
+      - name: Install smoke test
+        run: |
+          export HOME="$(mktemp -d)"
+          mkdir -p "$HOME/.claude" "$HOME/.gemini/config"
+
+          ./install.sh
+          for skill in skills/*/; do
+            name="$(basename "$skill")"
+            test -L "$HOME/.claude/skills/$name"
+            test -f "$HOME/.gemini/config/skills/$name/SKILL.md"
+          done
+          test ! -e "$HOME/.codex"   # harnesses that aren't installed are skipped
+
+          ./install.sh               # idempotent
+          ./install.sh --uninstall
+          test -z "$(ls -A "$HOME/.claude/skills")"
