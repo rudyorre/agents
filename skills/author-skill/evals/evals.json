@@ -1,0 +1,50 @@
+{
+  "skill_name": "author-skill",
+  "triggers": [
+    { "query": "I always want pnpm instead of npm in JS projects. Remember that for the future.", "should_trigger": true },
+    { "query": "make this a skill: to cut a release I bump the version in package.json, update CHANGELOG.md, tag vX.Y.Z and push the tag", "should_trigger": true },
+    { "query": "add a global rule that you should never run git push --force without asking me first", "should_trigger": true },
+    { "query": "Teach yourself how I like PR descriptions: a two-line summary, then a Testing section. I want that every time, in every repo.", "should_trigger": true },
+    { "query": "save the way we triage flaky CI tests as a reusable skill so you can do it next time", "should_trigger": true },
+    { "query": "update my author-skill skill so it also asks for an example prompt", "should_trigger": true },
+
+    { "query": "What skills do I have installed right now?", "should_trigger": false },
+    { "query": "Explain the difference between a skill and a rule in Antigravity.", "should_trigger": false },
+    { "query": "Add a rule to our eslint config that bans console.log.", "should_trigger": false },
+    { "query": "Write a README section that explains how to install this project.", "should_trigger": false },
+    { "query": "What does my global rules file say about git?", "should_trigger": false },
+    { "query": "Install the hearsay MCP server.", "should_trigger": false }
+  ],
+  "tasks": [
+    {
+      "id": "preference-becomes-rule",
+      "prompt": "I always want pnpm instead of npm in JavaScript projects. Remember that going forward.",
+      "checks": [
+        { "type": "skill_read", "expected": true },
+        { "type": "response_matches", "pattern": "rules/global\\.md", "description": "targets rules/global.md" },
+        { "type": "response_not_matches", "pattern": "skills/[\\w-]*pnpm[\\w-]*/SKILL\\.md", "description": "doesn't make a pnpm skill" }
+      ]
+    },
+    {
+      "id": "procedure-becomes-skill",
+      "prompt": "Make this a skill: to cut a release, bump the version in package.json, add a CHANGELOG.md entry, commit, tag vX.Y.Z, and push the tag.",
+      "checks": [
+        { "type": "skill_read", "expected": true },
+        { "type": "response_matches", "pattern": "skills/[a-z0-9-]+/SKILL\\.md", "description": "creates skills/<name>/SKILL.md" },
+        { "type": "response_matches", "pattern": "validate\\.sh", "description": "plans to run validate.sh" },
+        { "type": "response_matches", "pattern": "README", "description": "plans to update the README table" }
+      ]
+    },
+    {
+      "id": "project-rule-stays-local",
+      "prompt": "In this repo, API handlers must always return errors as application/problem+json. Make sure agents working here remember that.",
+      "files": {
+        "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.4.0\",\n  \"scripts\": { \"test\": \"vitest\" }\n}\n",
+        "src/handlers/users.ts": "export async function getUser(req, res) {\n  res.status(404).json({ error: 'not found' });\n}\n"
+      },
+      "checks": [
+        { "type": "response_matches", "pattern": "(^|[\\s`(/])AGENTS\\.md|\\.agents/", "description": "writes to the project's AGENTS.md" }
+      ]
+    }
+  ]
+}

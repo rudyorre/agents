@@ -14,6 +14,8 @@ To create or edit a skill or rule, follow
 - `install.sh`: links skills and rules into every installed harness. It must
   stay POSIX-friendly bash that runs on macOS's bash 3.2 (so no `mapfile` and no
   associative arrays).
+- `skills/<name>/evals/evals.json`: trigger and task evals for that skill, run
+  with `scripts/eval.py` (see the README's **Evals** section).
 - `scripts/`: repo tooling only. Scripts a skill needs live in that skill's own
   `scripts/` folder.
 
@@ -27,10 +29,13 @@ To create or edit a skill or rule, follow
 - Keep the **Skills** table in `README.md` in sync when adding, renaming, or
   removing a skill.
 - Keep the repo root lean. New top-level files need a good reason.
+- When changing a skill's `description` or instructions, run its evals against
+  `main` and include the before/after table in the PR.
 
 ## Before committing
 
 ```bash
 scripts/validate.sh
+python3 scripts/eval.py lint
 shellcheck install.sh scripts/*.sh   # if available; CI runs it regardless
 ```

@@ -21,6 +21,9 @@ jobs:
       - name: Validate skills
         run: scripts/validate.sh
 
+      - name: Lint evals
+        run: python3 scripts/eval.py lint
+
       - name: Install smoke test
         run: |
           export HOME="$(mktemp -d)"

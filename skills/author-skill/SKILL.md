@@ -55,13 +55,23 @@ cloned it.
      Put long reference material in `references/` and helper scripts in
      `scripts/`, linking to them with relative paths.
 3. Add a row for the skill to the **Skills** table in `$REPO/README.md`.
+4. Add `$REPO/skills/<name>/evals/evals.json` from
+   [the evals template](resources/evals.template.json). Include about 6–10
+   trigger queries, half of them near-misses that should *not* load the skill,
+   and 1–2 tasks with checks.
 
 ## 4. Verify and link
 
 ```bash
-"$REPO/scripts/validate.sh"   # must pass
-"$REPO/install.sh"            # links new skills into every installed harness
+"$REPO/scripts/validate.sh"            # must pass
+python3 "$REPO/scripts/eval.py" lint   # must pass
+"$REPO/install.sh"                     # links new skills into every installed harness
 ```
+
+Don't run `scripts/eval.py run` yourself, because it starts many paid agent
+sessions. Suggest the command to the user instead, e.g.
+`scripts/eval.py run <name>` for a new skill, or
+`scripts/eval.py run <name> --against main` after editing one.
 
 ## 5. Commit
 
