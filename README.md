@@ -101,9 +101,10 @@ into `references/`.
 
 ## Skills
 
-| Skill                                          | Description                                   |
-| :--------------------------------------------- | :-------------------------------------------- |
-| [`author-skill`](skills/author-skill/SKILL.md) | Create or update a skill or rule in this repo |
+| Skill                                          | Description                                                      |
+| :--------------------------------------------- | :--------------------------------------------------------------- |
+| [`author-skill`](skills/author-skill/SKILL.md) | Create or update a skill or rule in this repo                    |
+| [`name-project`](skills/name-project/SKILL.md) | Brainstorm and collision-check names for projects, repos, & CLIs |
 
 ## License
 
