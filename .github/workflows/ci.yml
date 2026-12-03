@@ -32,8 +32,11 @@ jobs:
             test -L "$HOME/.claude/skills/$name"
             test -f "$HOME/.gemini/config/skills/$name/SKILL.md"
           done
+          test -L "$HOME/.claude/CLAUDE.md"
+          test -L "$HOME/.gemini/config/AGENTS.md"
           test ! -e "$HOME/.codex"   # harnesses that aren't installed are skipped
 
           ./install.sh               # idempotent
           ./install.sh --uninstall
           test -z "$(ls -A "$HOME/.claude/skills")"
+          test ! -e "$HOME/.claude/CLAUDE.md"
