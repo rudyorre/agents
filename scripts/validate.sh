@@ -5,6 +5,7 @@
 #   - SKILL.md exists and opens with a closed YAML frontmatter block
 #   - frontmatter `name` matches the directory name (<= 64 chars)
 #   - frontmatter `description` is present and non-empty (<= 1024 chars)
+# and that rules/global.md exists and stays small (it's loaded on every turn).
 #
 # Usage: scripts/validate.sh
 
@@ -65,7 +66,15 @@ for dir in "$REPO_DIR"/skills/*/; do
   fi
 done
 
+# Global rules: always loaded, so keep them well under harness per-file caps (~24 KB).
+rules="$REPO_DIR/rules/global.md"
+if [[ ! -f "$rules" ]]; then
+  fail "rules" "missing rules/global.md"
+elif [[ "$(wc -c <"$rules")" -gt 16000 ]]; then
+  fail "rules" "rules/global.md is over 16 KB; move procedures into skills"
+fi
+
 if ((status == 0)); then
-  echo "✓ $count skill(s) valid"
+  echo "✓ $count skill(s) and global rules valid"
 fi
 exit "$status"

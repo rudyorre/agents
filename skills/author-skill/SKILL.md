@@ -1,24 +1,31 @@
 ---
 name: author-skill
 description: >-
-  Create or update a reusable agent skill in Rudy's personal skills repo
-  (github.com/rudyorre/skills). Use when the user asks to "make this a skill",
-  save or capture a workflow for later, teach the agent a repeatable procedure,
-  or edit one of their existing skills.
+  Create or update a reusable agent skill or global rule in Rudy's personal
+  agents repo (github.com/rudyorre/agents). Use when the user asks to "make this
+  a skill", save or capture a workflow or preference for later, teach the agent
+  a repeatable procedure, add a global rule, or edit an existing skill or rule.
 ---
 
-# Author a Skill
+# Author a Skill (or Rule)
 
-Capture a repeatable procedure as a skill in the personal skills repo, so every
-agent harness on every machine picks it up.
+Capture a repeatable procedure or a standing preference in the personal agents
+repo, so every agent harness on every machine picks it up.
 
-## 1. Decide where it belongs
+## 1. Decide what it is and where it belongs
 
-| If the skill is...                                    | Put it in                                       |
-| :---------------------------------------------------- | :---------------------------------------------- |
-| General-purpose, useful across projects               | **This repo**: `skills/<name>/`                 |
-| Specific to one codebase                              | That project's `.agents/skills/<name>/`         |
-| Coupled to a tool that has its own repo (e.g. a CLI)  | The tool's repo, versioned alongside the tool   |
+**Skill or rule?** A short *always/never* preference ("never force-push") is a
+**rule**: add a bullet to `rules/global.md` and skip to step 4. A procedure
+("how to cut a release") is a **skill**. Rules cost context on every turn, so
+if a rule needs more than a couple of lines, make it a skill.
+
+**Which repo?**
+
+| If it's...                                            | Put it in                                         |
+| :---------------------------------------------------- | :------------------------------------------------ |
+| General-purpose, useful across projects               | **This repo**: `skills/<name>/` or `rules/global.md` |
+| Specific to one codebase                              | That project's `AGENTS.md` / `.agents/skills/`    |
+| Coupled to a tool that has its own repo (e.g. a CLI)  | The tool's repo, versioned alongside the tool     |
 
 If it isn't for this repo, stop here and write it in the right place instead.
 This repo is **public**: never include secrets, tokens, internal hostnames, or
@@ -32,7 +39,7 @@ This file is symlinked into the harness, so resolve it to find the repo root:
 REPO="$(cd "$(dirname "$(realpath <path-to-this-SKILL.md>)")/../.." && pwd)"
 ```
 
-Fall back to `~/skills`. If that doesn't exist either, ask the user where they
+Fall back to `~/agents`. If that doesn't exist either, ask the user where they
 cloned it.
 
 ## 3. Write the skill
@@ -58,5 +65,5 @@ cloned it.
 
 ## 5. Commit
 
-Commit on a new branch in `$REPO` with a message like `Add <name> skill`. Ask
-the user before pushing or opening a PR.
+Commit on a new branch in `$REPO` with a message like `Add <name> skill` or
+`Add rule: <summary>`. Ask the user before pushing or opening a PR.
