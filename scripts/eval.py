@@ -20,6 +20,7 @@ precedence over the globally installed copy, so evals work with the repo install
 
 Usage:
   scripts/eval.py run <skill> [--against REF]... [-n RUNS] [--only triggers|tasks] [options]
+  scripts/eval.py report <skill | .evals/file.json>
   scripts/eval.py lint
   scripts/eval.py list
 """
@@ -50,6 +51,8 @@ RESULTS_DIR = REPO_DIR / ".evals"
 DEFAULT_WORK_DIR = Path.home() / ".cache" / "agents-evals"
 # Evals run many sessions, so default to the cheapest model. Use `--model default` for agy's own default.
 DEFAULT_MODEL = os.environ.get("AGENTS_EVAL_MODEL", "gemini-4-hydrogen-low")
+# Runs bigger than this (or with -n > 1, or another model) ask for confirmation first.
+MAX_UNCONFIRMED_SESSIONS = 40
 
 CHECK_TYPES = {
     "response_matches",      # {"pattern": regex}            reply or files it wrote match
@@ -433,6 +436,70 @@ def summarize(results: list[dict], arms: list[str], data: dict) -> str:
     return "\n".join(out)
 
 
+def markdown(report: dict, data: dict) -> str:
+    """PR-ready summary of a saved report."""
+    results, arms = report["results"], report["arms"]
+    by = lambda arm, kind: [r for r in results if r["arm"] == arm and r["kind"] == kind]
+
+    def delta(value: float, base: float | None) -> str:
+        return f" ({(value - base) / base:+.0%})" if base else ""
+
+    rows = []
+    for label, want in (("Trigger recall", True), ("Trigger specificity", False)):
+        cells = []
+        for a in arms:
+            rs = [r for r in by(a, "trigger") if r["item"]["should_trigger"] == want]
+            cells.append(f"{sum(r['passed'] for r in rs)}/{len(rs)}" if rs else "—")
+        if any(c != "—" for c in cells):
+            rows.append((label, cells))
+    if any(by(a, "task") for a in arms):
+        rows.append(("Tasks fully passing",
+                     [f"{sum(r['passed'] for r in by(a, 'task'))}/{len(by(a, 'task'))}" for a in arms]))
+        for label, key, fmt in (("Median tokens per task", "tokens", fmt_tokens),
+                                ("Median seconds per task", "duration", lambda v: f"{v:.0f}")):
+            base, cells = None, []
+            for a in arms:
+                rs = by(a, "task")
+                if not rs:
+                    cells.append("—")
+                    continue
+                value = statistics.median(r["trace"][key] for r in rs)
+                cells.append(fmt(value) + ("" if base is None else delta(value, base)))
+                base = value if base is None else base
+            rows.append((label, cells))
+
+    total = sum(r["trace"]["tokens"] for r in results)
+    lines = [
+        f"#### Evals: `{report['skill']}`",
+        "",
+        f"`{report.get('model') or 'default'}`, {report.get('runs', 1)} run(s) per case, "
+        f"{len(results)} sessions, {total / 1e6:.2f}M tokens total",
+        "",
+        "| | " + " | ".join(f"`{a}`" for a in arms) + " |",
+        "|---|" + "---|" * len(arms),
+    ]
+    lines += [f"| {label} | " + " | ".join(cells) + " |" for label, cells in rows]
+
+    failures = []
+    for r in results:
+        if r["passed"]:
+            continue
+        if r["kind"] == "trigger":
+            what = "missed" if r["item"]["should_trigger"] else "false positive"
+            failures.append(f"- `{r['arm']}` trigger {what}: {r['item']['query']}")
+        else:
+            for c in r["checks"]:
+                if not c["passed"]:
+                    desc = c["check"].get("description") or c["check"]["type"]
+                    failures.append(f"- `{r['arm']}` {r['item']['id']}: {desc}")
+    if failures:
+        lines += ["", "<details><summary>Failures</summary>", "", *dict.fromkeys(failures), "", "</details>"]
+    if report.get("escaped"):
+        lines += ["", f"> [!WARNING]\n> Repos changed during the run: {', '.join(report['escaped'])}"]
+    lines += ["", "**Token change:** _explain any increase, e.g. \"+15%: now reads the template first\"_"]
+    return "\n".join(lines)
+
+
 def snapshot(paths: list[Path]) -> dict:
     """git HEAD + status of repos the agent shouldn't touch, to detect sandbox escapes."""
     snap = {}
@@ -468,6 +535,23 @@ def cmd_run(opts) -> int:
                 for arm in arms:
                     cases.append(({"kind": "task", "index": i, "run": run, "item": t}, arm))
 
+    # Guardrail: anything beyond one cheap run of one skill needs explicit approval.
+    reasons = []
+    if opts.runs > 1:
+        reasons.append(f"-n {opts.runs}")
+    if opts.model != DEFAULT_MODEL:
+        reasons.append(f"model {opts.model} (default is {DEFAULT_MODEL})")
+    if len(cases) > MAX_UNCONFIRMED_SESSIONS:
+        reasons.append(f"{len(cases)} sessions (> {MAX_UNCONFIRMED_SESSIONS})")
+    if reasons and not opts.yes:
+        msg = f"This run is bigger than the default budget: {'; '.join(reasons)}."
+        if sys.stdin.isatty():
+            if input(f"{msg} Continue? [y/N] ").strip().lower() not in ("y", "yes"):
+                return 1
+        else:
+            print(f"{msg}\nAsk the user first, then re-run with --yes.", file=sys.stderr)
+            return 2
+
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
     run_root = Path(opts.work_dir).expanduser() / f"{skill}-{stamp}"
     guarded = sorted({REPO_DIR, (Path.home() / "agents").resolve()})
@@ -497,11 +581,28 @@ def cmd_run(opts) -> int:
 
     RESULTS_DIR.mkdir(exist_ok=True)
     out = RESULTS_DIR / f"{skill}-{stamp}.json"
-    out.write_text(json.dumps({
+    saved = {
         "skill": skill, "arms": arms, "runs": opts.runs, "effort": opts.effort, "model": opts.model,
         "escaped": escaped, "results": results,
-    }, indent=2))
+    }
+    out.write_text(json.dumps(saved, indent=2))
     print(f"\nFull report: {out.relative_to(REPO_DIR)}")
+    if opts.markdown:
+        print("\n" + markdown(saved, data))
+    else:
+        print(f"PR summary:  scripts/eval.py report {skill}")
+    return 0
+
+
+def cmd_report(opts) -> int:
+    target = Path(opts.target)
+    if not target.is_file():
+        matches = sorted(RESULTS_DIR.glob(f"{opts.target}-*.json"))
+        if not matches:
+            sys.exit(f"No saved reports for '{opts.target}' in {RESULTS_DIR.relative_to(REPO_DIR)}/")
+        target = matches[-1]
+    report = json.loads(target.read_text())
+    print(markdown(report, load_evals(report["skill"])))
     return 0
 
 
@@ -554,7 +655,14 @@ def main() -> int:
     run.add_argument("--work-dir", default=str(DEFAULT_WORK_DIR),
                      help="where throwaway workspaces go; must be a trusted workspace path (default ~/.cache/agents-evals)")
     run.add_argument("--keep", action="store_true", help="keep workspaces for inspection")
+    run.add_argument("--markdown", action="store_true", help="also print a PR-ready markdown summary")
+    run.add_argument("-y", "--yes", action="store_true",
+                     help="skip the confirmation for runs beyond the default budget")
     run.set_defaults(func=cmd_run)
+
+    report = sub.add_parser("report", help="print a PR-ready markdown summary of a saved run")
+    report.add_argument("target", help="skill name (latest run) or path to a .evals/*.json report")
+    report.set_defaults(func=cmd_report)
 
     sub.add_parser("lint", help="validate every evals.json").set_defaults(func=cmd_lint)
     sub.add_parser("list", help="list skills and their eval counts").set_defaults(func=cmd_list)

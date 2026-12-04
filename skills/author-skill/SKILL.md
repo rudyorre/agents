@@ -68,12 +68,15 @@ python3 "$REPO/scripts/eval.py" lint   # must pass
 "$REPO/install.sh"                     # links new skills into every installed harness
 ```
 
-Don't run `scripts/eval.py run` yourself, because it starts many paid agent
-sessions. Suggest the command to the user instead, e.g.
+Then run the evals once, on the default (cheapest) model:
 `scripts/eval.py run <name>` for a new skill, or
-`scripts/eval.py run <name> --against main` after editing one.
+`scripts/eval.py run <name> --against main --no-baseline` after editing one
+(add `--only triggers` if only the `description` changed). Ask the user before
+any bigger run; `eval.py` refuses those without `--yes`.
 
 ## 5. Commit
 
 Commit on a new branch in `$REPO` with a message like `Add <name> skill` or
-`Add rule: <summary>`. Ask the user before pushing or opening a PR.
+`Add rule: <summary>`. Ask the user before pushing or opening a PR. If evals
+ran, put the output of `scripts/eval.py report <name>` in the PR description
+and fill in its **Token change** line.

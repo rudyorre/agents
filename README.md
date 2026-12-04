@@ -143,6 +143,27 @@ Sessions use the cheapest model, `gemini-4-hydrogen-low`, by default. Use
 differently across models, so spot-check important changes on the model you
 actually use.
 
+### When to run them
+
+Evals never run automatically, and CI only lints them. Run them once per PR,
+only for a skill whose behavior changed, using the smallest run that answers
+the question:
+
+| Change                    | Command                                                   | ≈ Tokens (Hydrogen Low) |
+| :------------------------ | :-------------------------------------------------------- | :---------------------- |
+| New skill                 | `scripts/eval.py run <name>`                              | 0.4–0.65M               |
+| `description` only        | `... --against main --no-baseline --only triggers`        | 0.4M                    |
+| Instructions / references | `scripts/eval.py run <name> --against main --no-baseline` | 0.8M                    |
+| Docs, README, typos       | *(don't run)*                                             | 0                       |
+
+Runs beyond that budget (`-n` > 1, a different model, more than 40 sessions)
+ask for confirmation, or need `--yes` when run non-interactively, e.g. by an
+agent. Agents follow the same budget (see [AGENTS.md](AGENTS.md)).
+
+`scripts/eval.py report <name>` prints the latest run as a markdown table for
+the PR description. Token increases are often worth it, so the table ends with
+a **Token change** line where you explain the increase rather than hide it.
+
 > **Cost and noise.** Every case is a real agent session that uses your quota
 > and shows up in your conversation history. Positive trigger cases stop as
 > soon as the skill loads to save tokens. Results are noisy at `-n 1`, so use

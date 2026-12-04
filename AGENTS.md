@@ -29,8 +29,22 @@ To create or edit a skill or rule, follow
 - Keep the **Skills** table in `README.md` in sync when adding, renaming, or
   removing a skill.
 - Keep the repo root lean. New top-level files need a good reason.
-- When changing a skill's `description` or instructions, run its evals against
-  `main` and include the before/after table in the PR.
+- **Evals cost real tokens, so follow this budget.** Run evals only when a
+  skill's behavior changes (`SKILL.md`, `references/`, `scripts/`), only for
+  that skill, once per PR, on the default model:
+
+  | Change                     | Command                                                     |
+  | :------------------------- | :---------------------------------------------------------- |
+  | New skill                  | `scripts/eval.py run <name>`                                |
+  | `description` only         | `scripts/eval.py run <name> --against main --no-baseline --only triggers` |
+  | Instructions / references  | `scripts/eval.py run <name> --against main --no-baseline`   |
+
+  Anything bigger (`-n` > 1, another model, more than one skill) needs the
+  user's OK first. `eval.py` refuses without `--yes`. Don't run evals for
+  docs-only changes, and never add them to CI.
+- Paste `scripts/eval.py report <name>` into the PR description. If tokens or
+  time went up, say why on the **Token change** line. An increase is fine when
+  it buys accuracy, as long as it's explained.
 
 ## Before committing
 
