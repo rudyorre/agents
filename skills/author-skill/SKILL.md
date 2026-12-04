@@ -66,4 +66,4 @@ cloned it.
 ## 5. Commit
 
 Commit on a new branch in `$REPO` with a message like `Add <name> skill` or
-`Add rule: <summary>`. Ask the user before pushing or opening a PR.
+`Add rule: <summary>`, then push and open a PR.
