@@ -267,6 +267,13 @@ def skill_read_paths(trace: Trace, skill: str) -> list[str]:
     return paths
 
 
+def _killpg(pid: int, sig: int) -> None:
+    try:
+        os.killpg(pid, sig)
+    except ProcessLookupError:
+        pass
+
+
 def run_agent(prompt: str, workdir: Path, opts, mode: str, stop=None) -> Trace:
     cmd = [agy_binary(), "-p", prompt, "--output-format", "stream-json", "--mode", mode,
            "--print-timeout", f"{opts.timeout}s"]
@@ -280,7 +287,7 @@ def run_agent(prompt: str, workdir: Path, opts, mode: str, stop=None) -> Trace:
     started = time.monotonic()
     proc = subprocess.Popen(cmd, cwd=workdir, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             text=True, start_new_session=True, env=ENV)
-    killer = threading.Timer(opts.timeout + 30, lambda: os.killpg(proc.pid, signal.SIGKILL))
+    killer = threading.Timer(opts.timeout + 30, _killpg, args=(proc.pid, signal.SIGKILL))
     killer.start()
     try:
         for line in proc.stdout:
@@ -306,15 +313,12 @@ def run_agent(prompt: str, workdir: Path, opts, mode: str, stop=None) -> Trace:
             if stop and stop(trace):
                 trace.stopped_early = True
                 trace.status = "STOPPED"
-                os.killpg(proc.pid, signal.SIGTERM)
+                _killpg(proc.pid, signal.SIGTERM)
                 break
         proc.wait(timeout=30)
     except Exception as e:  # noqa: BLE001 - report, don't crash the whole eval
         trace.error = str(e)
-        try:
-            os.killpg(proc.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
+        _killpg(proc.pid, signal.SIGKILL)
     finally:
         killer.cancel()
     if not trace.response:
@@ -598,6 +602,10 @@ def cmd_run(opts) -> int:
                 for arm in arms:
                     cases.append(({"kind": "task", "index": i, "run": run, "item": t}, arm))
 
+    if not cases:
+        print(f"No cases to run for '{skill}' (check --only / --no-baseline).", file=sys.stderr)
+        return 1
+
     # Guardrail: anything beyond one cheap run of one skill needs explicit approval.
     reasons = []
     if opts.runs > 1:
@@ -691,7 +699,7 @@ def cmd_lint(_opts) -> int:
 
 def cmd_list(_opts) -> int:
     for skill in sorted(p.name for p in SKILLS_DIR.iterdir() if (p / "SKILL.md").is_file()):
-        path = eval_file(skill)
+        path = SKILLS_DIR / skill / "evals" / "evals.json"
         if path.is_file():
             data = json.loads(path.read_text())
             print(f"{skill:<24} {len(data.get('triggers', []))} triggers, {len(data.get('tasks', []))} tasks")

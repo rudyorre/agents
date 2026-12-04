@@ -36,17 +36,17 @@ To create or edit a skill or rule, follow
 - **Don't work in the live checkout** (`~/agents`). Harness symlinks point at
   it, so whatever it has checked out is live. Keep it on `main` and use a
   worktree under `.worktrees/` (see `author-skill`).
-- Watch the always-on footprint: put the `scripts/footprint.py --against main`
+- Watch the always-on footprint: put the `scripts/footprint.py --against origin/main`
   delta in the PR when it changes.
 - **Evals cost real tokens, so follow this budget.** Run evals only when a
   skill's behavior changes (`SKILL.md`, `references/`, `scripts/`), only for
   that skill, once per PR, on the default model:
 
-  | Change                     | Command                                                     |
-  | :------------------------- | :---------------------------------------------------------- |
-  | New skill                  | `scripts/eval.py run <name>`                                |
-  | `description` only         | `scripts/eval.py run <name> --against main --no-baseline --only triggers` |
-  | Instructions / references  | `scripts/eval.py run <name> --against main --no-baseline`   |
+  | Change                     | Command                                                            |
+  | :------------------------- | :----------------------------------------------------------------- |
+  | New skill                  | `scripts/eval.py run <name>`                                       |
+  | `description` only         | `scripts/eval.py run <name> --against origin/main --no-baseline --only triggers` |
+  | Instructions / references  | `scripts/eval.py run <name> --against origin/main --no-baseline`   |
 
   Anything bigger (`-n` > 1, another model, more than one skill) needs the
   user's OK first. `eval.py` refuses without `--yes`. Don't run evals for

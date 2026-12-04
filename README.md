@@ -41,8 +41,9 @@ harness whose config directory doesn't exist.
 | Codex       | `~/.codex/skills/`         | `~/.codex/AGENTS.md`         |
 | Cross-agent | `~/.agents/skills/`        | —                            |
 
-- **Edits flow back.** A harness that edits a skill or rule is editing this
-  repo's working tree, ready to `git commit`.
+- **Live on pull.** Symlinks point at `~/agents`, so `git pull` updates every
+  harness immediately and `author-skill` can locate the repo. Keep `~/agents`
+  on `main` and edit in a worktree (see [AGENTS.md](AGENTS.md)).
 - **Plays nice with others.** Skills from other sources, like ones shipped by
   a tool, stay untouched in the same directory. Existing files and foreign
   symlinks are never overwritten. If you already have a `CLAUDE.md`, merge it

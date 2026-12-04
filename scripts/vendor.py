@@ -9,7 +9,7 @@ text is copied in between markers that record where it came from:
   ...upstream text...
   <!-- END vendored: ponytail -->
 
-The hash lets `--check` (run by validate.sh and CI, offline) catch hand edits.
+The hash lets `check` (run by validate.sh and CI, offline) catch hand edits.
 To change vendored text, update upstream or adjust the transform here.
 
 Usage:
@@ -101,7 +101,8 @@ def cmd_update(opts) -> int:
 def cmd_check(_opts) -> int:
     text = TARGET.read_text()
     status = 0
-    if text.count("<!-- BEGIN vendored:") != len(BLOCK.findall(text)):
+    blocks = BLOCK.findall(text)
+    if text.count("<!-- BEGIN vendored:") != len(blocks) or text.count("<!-- END vendored:") != len(blocks):
         print("✗ rules/global.md: malformed vendored block markers", file=sys.stderr)
         status = 1
     for m in BLOCK.finditer(text):
