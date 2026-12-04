@@ -1,0 +1,21 @@
+{
+  "skill_name": "skill-name",
+  "triggers": [
+    { "query": "A realistic request that should load this skill", "should_trigger": true },
+    { "query": "Another phrasing, e.g. terse, with a typo, or with extra context", "should_trigger": true },
+    { "query": "A near-miss: shares vocabulary with the skill but needs something else", "should_trigger": false },
+    { "query": "Another near-miss", "should_trigger": false }
+  ],
+  "tasks": [
+    {
+      "id": "short-task-id",
+      "prompt": "A realistic end-to-end request the skill should handle well.",
+      "files": { "README.md": "Optional fixture files written into the throwaway workspace.\n" },
+      "checks": [
+        { "type": "skill_read", "expected": true },
+        { "type": "response_matches", "pattern": "regex the final answer must match", "description": "what this proves" },
+        { "type": "tool_called", "pattern": "regex over a tool call's parameters", "description": "e.g. ran the helper script" }
+      ]
+    }
+  ]
+}

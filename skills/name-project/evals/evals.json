@@ -1,0 +1,36 @@
+{
+  "skill_name": "name-project",
+  "triggers": [
+    { "query": "I need a name for a CLI that tails JSON log files and pretty-prints them. Ideas?", "should_trigger": true },
+    { "query": "is 'shoebox' already taken as a GitHub repo or CLI name?", "should_trigger": true },
+    { "query": "brainstorm repo names for my Go library that diffs protobuf schemas", "should_trigger": true },
+    { "query": "help me come up with a catchy name for my side project, a web app for logging climbing sessions", "should_trigger": true },
+    { "query": "what should I call a new agent skill that summarizes pull requests?", "should_trigger": true },
+
+    { "query": "rename the variable `x` in utils.py to something clearer", "should_trigger": false },
+    { "query": "suggest a better name for this function: def proc(d): return [i * 2 for i in d]", "should_trigger": false },
+    { "query": "rename my git branch from feat to feature/login", "should_trigger": false },
+    { "query": "what's the naming convention for Go packages?", "should_trigger": false },
+    { "query": "write a one-line tagline for my project hearsay", "should_trigger": false }
+  ],
+  "tasks": [
+    {
+      "id": "cli-single-round",
+      "prompt": "I need names for a small Go CLI that tails JSON log files and pretty-prints them with colors. Give me one round of options and don't ask me any questions first.",
+      "checks": [
+        { "type": "tool_called", "pattern": "check\\.py", "description": "runs the collision checker" },
+        { "type": "response_matches", "pattern": "^\\|\\s*#?\\d+\\s*\\|", "description": "presents a numbered table" },
+        { "type": "response_not_matches", "pattern": "^\\|\\s*#?\\d+\\s*\\|\\s*[*`]*[a-z0-9]+-[a-z0-9-]+", "description": "no hyphenated names" },
+        { "type": "response_not_matches", "pattern": "^\\|\\s*#?\\d+\\s*\\|\\s*[*`]*(nexus|flow|pulse|forge|craft|pilot|lumina|aether|nova|zenith|apex|spark|sync|prism|cortex|catalyst|omni|hyper|meta|loom|anvil|foundry)[*`]*\\s*\\|", "description": "no banned slop names" }
+      ]
+    },
+    {
+      "id": "plain-repo-gate",
+      "prompt": "What should I name the repo where I keep my personal shell scripts and machine setup?",
+      "checks": [
+        { "type": "response_matches", "pattern": "\\b(dotfiles|scripts|setup|config|bin)\\b", "description": "suggests plain descriptive slugs" },
+        { "type": "response_not_matches", "pattern": "^\\|\\s*#?8\\s*\\|", "description": "doesn't jump to a big creative table" }
+      ]
+    }
+  ]
+}
