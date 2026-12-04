@@ -111,7 +111,8 @@ the [agentskills.io](https://agentskills.io) convention:
   that the `description` loads the skill when it should and stays out of the
   way on near-misses.
 - **Tasks:** realistic prompts with deterministic checks (regexes on the final
-  response, expected tool calls, shell commands). These check that the skill
+  reply and any files the agent wrote, such as a plan-mode plan; expected tool
+  calls; shell commands). These check that the skill
   actually helps and measure what it costs in tokens.
 
 [`scripts/eval.py`](scripts/eval.py) runs real headless sessions
@@ -135,6 +136,12 @@ scripts/eval.py run author-skill --only triggers       # just the description
 The output shows trigger recall and specificity, per-task check pass rates,
 and median tokens and seconds per arm, with the change relative to the first
 arm. Full traces are saved to `.evals/` (gitignored).
+
+Sessions use the cheapest model, `gemini-4-hydrogen-low`, by default. Use
+`--model <id>` (see `agy models`) or `$AGENTS_EVAL_MODEL` to switch, or
+`--model default` to use your normal agy model. Skills behave somewhat
+differently across models, so spot-check important changes on the model you
+actually use.
 
 > **Cost and noise.** Every case is a real agent session that uses your quota
 > and shows up in your conversation history. Positive trigger cases stop as

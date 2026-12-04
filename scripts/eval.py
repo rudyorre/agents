@@ -48,10 +48,12 @@ REPO_DIR = Path(__file__).resolve().parent.parent
 SKILLS_DIR = REPO_DIR / "skills"
 RESULTS_DIR = REPO_DIR / ".evals"
 DEFAULT_WORK_DIR = Path.home() / ".cache" / "agents-evals"
+# Evals run many sessions, so default to the cheapest model. Use `--model default` for agy's own default.
+DEFAULT_MODEL = os.environ.get("AGENTS_EVAL_MODEL", "gemini-4-hydrogen-low")
 
 CHECK_TYPES = {
-    "response_matches",      # {"pattern": regex}            final response matches
-    "response_not_matches",  # {"pattern": regex}            final response does not match
+    "response_matches",      # {"pattern": regex}            reply or files it wrote match
+    "response_not_matches",  # {"pattern": regex}            neither reply nor files it wrote match
     "tool_called",           # {"tool": name?, "pattern": regex?}  some tool call matches
     "tool_not_called",       # {"tool": name?, "pattern": regex?}  no tool call matches
     "skill_read",            # {"expected": bool}            the arm's SKILL.md was read
@@ -174,6 +176,15 @@ class Trace:
         self.duration = 0.0
         self.stopped_early = False
         self.error = ""
+        self.artifacts: dict[str, str] = {}  # files the agent wrote (e.g. plan-mode plans)
+
+    @property
+    def answer(self) -> str:
+        """What the agent delivered: its final reply plus any files it wrote.
+
+        In plan mode the substance often lives in a written plan, with the reply just linking to it.
+        """
+        return "\n\n".join([self.response, *self.artifacts.values()])
 
     @property
     def tokens(self) -> int:
@@ -186,7 +197,7 @@ class Trace:
             "status": self.status, "duration": round(self.duration, 1), "tokens": self.tokens,
             "usage": self.usage, "stopped_early": self.stopped_early, "error": self.error,
             "tools": [{"tool": n, "params": p} for n, p in self.tools],
-            "response": self.response,
+            "response": self.response, "artifacts": self.artifacts,
         }
 
 
@@ -210,7 +221,7 @@ def run_agent(prompt: str, workdir: Path, opts, mode: str, stop=None) -> Trace:
            "--print-timeout", f"{opts.timeout}s"]
     if opts.effort:
         cmd += ["--effort", opts.effort]
-    if opts.model:
+    if opts.model and opts.model != "default":
         cmd += ["--model", opts.model]
 
     trace = Trace()
@@ -261,7 +272,21 @@ def run_agent(prompt: str, workdir: Path, opts, mode: str, stop=None) -> Trace:
         trace.error = trace.error or (proc.stderr.read()[-500:] if proc.stderr else "")
         trace.status = "ERROR"
     trace.duration = time.monotonic() - started
+    collect_artifacts(trace)
     return trace
+
+
+def collect_artifacts(trace: Trace, limit: int = 50_000) -> None:
+    """Read back files the agent wrote; the event stream only carries their paths."""
+    for name, params in trace.tools:
+        if not re.search(r"write|edit|replace", name):
+            continue
+        path = params.get("Path") or params.get("TargetFile") or params.get("path")
+        if path and Path(path).is_file():
+            try:
+                trace.artifacts[path] = Path(path).read_text(errors="replace")[:limit]
+            except OSError:
+                pass
 
 
 def make_workspace(root: Path, skill: str, arm: str, files: dict) -> Path:
@@ -291,9 +316,9 @@ def tool_matches(trace: Trace, check: dict) -> bool:
 def run_check(check: dict, trace: Trace, workdir: Path, skill: str) -> bool:
     kind = check["type"]
     if kind == "response_matches":
-        return bool(re.search(check["pattern"], trace.response, re.I | re.M))
+        return bool(re.search(check["pattern"], trace.answer, re.I | re.M))
     if kind == "response_not_matches":
-        return not re.search(check["pattern"], trace.response, re.I | re.M)
+        return not re.search(check["pattern"], trace.answer, re.I | re.M)
     if kind == "tool_called":
         return tool_matches(trace, check)
     if kind == "tool_not_called":
@@ -448,7 +473,8 @@ def cmd_run(opts) -> int:
     guarded = sorted({REPO_DIR, (Path.home() / "agents").resolve()})
     before = snapshot(guarded)
 
-    print(f"{skill}: {len(cases)} agent runs across arms {', '.join(arms)} (-j {opts.jobs})", file=sys.stderr)
+    print(f"{skill}: {len(cases)} agent runs across arms {', '.join(arms)} on {opts.model} (-j {opts.jobs})",
+          file=sys.stderr)
     results = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=opts.jobs) as pool:
         futures = [pool.submit(run_case, c, opts, skill, arm, run_root) for c, arm in cases]
@@ -519,7 +545,9 @@ def main() -> int:
     run.add_argument("-n", "--runs", type=int, default=1, help="repetitions per case (default 1; use 3+ to smooth noise)")
     run.add_argument("-j", "--jobs", type=int, default=4, help="parallel agent sessions (default 4)")
     run.add_argument("--effort", choices=["low", "medium", "high", "xhigh", "max"])
-    run.add_argument("--model")
+    run.add_argument("--model", default=DEFAULT_MODEL,
+                     help=f"model for every session (default {DEFAULT_MODEL}, or $AGENTS_EVAL_MODEL); "
+                          "'default' uses agy's configured model; see `agy models`")
     run.add_argument("--trigger-steps", type=int, default=4,
                      help="stop a trigger run after this many tool calls without loading the skill (default 4)")
     run.add_argument("--timeout", type=int, default=300, help="seconds per agent run (default 300)")
