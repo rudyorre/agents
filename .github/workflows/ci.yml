@@ -13,6 +13,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # footprint delta vs the base branch
 
       - name: Shellcheck
         if: runner.os == 'Linux'
@@ -20,6 +22,16 @@ jobs:
 
       - name: Validate skills
         run: scripts/validate.sh
+
+      - name: Lint evals
+        run: python3 scripts/eval.py lint
+
+      - name: Context footprint
+        if: runner.os == 'Linux'
+        run: |
+          base="origin/${{ github.base_ref || 'main' }}"
+          python3 scripts/footprint.py --against "$base"
+          python3 scripts/footprint.py --against "$base" --markdown >> "$GITHUB_STEP_SUMMARY" || true
 
       - name: Install smoke test
         run: |

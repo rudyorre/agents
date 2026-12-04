@@ -5,7 +5,7 @@
 # - Each skill gets its own link (e.g. ~/.claude/skills/author-skill -> ~/agents/skills/author-skill),
 #   so skills from other sources can live alongside these.
 # - rules/global.md is linked as each harness's global rules file (e.g. ~/.claude/CLAUDE.md).
-# Edits made through a harness land directly in this repo's working tree.
+# Keep the main checkout on main (edit in a worktree) so pulls go live immediately.
 #
 # Usage: ./install.sh [--dry-run] [--uninstall]
 #
@@ -43,6 +43,11 @@ for arg in "$@"; do
     *) echo "Unknown option: $arg" >&2; usage >&2; exit 2 ;;
   esac
 done
+
+if ((!UNINSTALL)) && [[ -f "$REPO_DIR/.git" ]]; then
+  echo "Refusing to install from a git worktree ($REPO_DIR); run install.sh from the main checkout." >&2
+  exit 1
+fi
 
 info() { printf '  %s\n' "$*"; }
 warn() { printf '  ! %s\n' "$*" >&2; }
