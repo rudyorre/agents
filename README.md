@@ -64,10 +64,13 @@ agents/
 │       ├── resources/       # Optional: templates and other assets
 │       └── evals/evals.json # Optional: trigger + task evals (see Evals)
 ├── rules/
-│   └── global.md            # Always-on personal rules, linked as each harness's global rules file
+│   ├── global.md            # Always-on personal rules, linked as each harness's global rules file
+│   └── evals/<name>.json    # A/B evals for a block of rules (see Evals)
 ├── scripts/
-│   ├── validate.sh          # Lints every skill (also runs in CI)
-│   └── eval.py              # Runs a skill's evals against real agent sessions
+│   ├── validate.sh          # Lints skills, vendored rules, and the context footprint (also in CI)
+│   ├── footprint.py         # Always-on token footprint: report, budgets, per-PR delta
+│   ├── vendor.py            # Pins third-party rules (e.g. ponytail) into global.md
+│   └── eval.py              # Runs skill/rule evals against real agent sessions
 ├── install.sh               # Symlinks skills and rules into each harness
 └── AGENTS.md                # Rules for agents working *in this repo* (not global)
 ```
@@ -83,6 +86,48 @@ agents/
   with it (e.g. [hearsay](https://github.com/rudyorre/hearsay) ships its own).
 - ↪️ **App settings and MCP servers** go in dotfiles.
 - 🚫 **Secrets or employer-internal details.** This repo is public.
+
+## Context footprint
+
+Some of this repo is loaded on **every turn** of every session, whether it's
+used or not: `rules/global.md` and each skill's `name` + `description`. Skill
+bodies, `references/`, and scripts load only on demand. Always-on tokens are
+mostly prompt-cached, so they cost much less than full price, but they still
+take up context and compete for the model's attention.
+
+[`scripts/footprint.py`](scripts/footprint.py) estimates that footprint
+(chars / 4) and enforces budgets: rules ≤ 1,500 tokens, each description
+≤ 500 chars, and ≤ 2,500 tokens total. `validate.sh` runs it, and CI adds a
+per-PR delta to the job summary. To see it locally:
+
+```bash
+scripts/footprint.py --against main
+```
+
+When you hit a budget, don't just raise it. First check whether the content
+should load conditionally instead: procedures belong in a skill, bulk material
+in `references/`.
+
+## Vendored rules
+
+There's no portable way to *import* rules. Antigravity (`@[label](path)`) and
+Claude Code (`@path`) support includes, but Codex doesn't, and `global.md` is
+shared by all of them. So third-party rulesets are **vendored**: copied into
+`global.md` between markers that pin the upstream commit, license, and a
+content hash.
+
+```bash
+scripts/vendor.py list               # sources and pinned commits
+scripts/vendor.py update ponytail    # re-pin to upstream HEAD (or --ref <sha>), review the diff
+scripts/vendor.py check              # offline: vendored text wasn't hand-edited (validate.sh runs this)
+```
+
+Currently vendored: [ponytail](https://github.com/DietrichGebert/ponytail)'s
+always-on ruleset (MIT), which pushes for the smallest complete change while
+never cutting validation, error handling, security, or accessibility. Its
+optional `/ponytail-*` skills are installed per harness rather than vendored
+(e.g. `agy plugin install https://github.com/DietrichGebert/ponytail`), which
+belongs in dotfiles. To add a source, add it to `SOURCES` in `vendor.py`.
 
 ## Adding a skill or rule
 
@@ -114,6 +159,12 @@ the [agentskills.io](https://agentskills.io) convention:
   reply and any files the agent wrote, such as a plan-mode plan; expected tool
   calls; shell commands). These check that the skill
   actually helps and measure what it costs in tokens.
+
+**Rules** can be evaluated too, using tasks only in `rules/evals/<name>.json`.
+The candidate rule text goes in the workspace's `AGENTS.md`, on top of your
+live global rules, and is compared against a baseline without it. This
+measures *adding* a rule, so run it before the rule lands in your live
+`global.md`. The harness warns if it's already there.
 
 [`scripts/eval.py`](scripts/eval.py) runs real headless sessions
 (`agy -p --output-format stream-json`) in throwaway workspaces. The skill

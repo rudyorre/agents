@@ -5,7 +5,8 @@
 #   - SKILL.md exists and opens with a closed YAML frontmatter block
 #   - frontmatter `name` matches the directory name (<= 64 chars)
 #   - frontmatter `description` is present and non-empty (<= 1024 chars)
-# and that rules/global.md exists and stays small (it's loaded on every turn).
+# and that rules/global.md exists, its vendored blocks are untouched, and the
+# always-on footprint stays within budget (scripts/footprint.py).
 #
 # Usage: scripts/validate.sh
 
@@ -66,12 +67,13 @@ for dir in "$REPO_DIR"/skills/*/; do
   fi
 done
 
-# Global rules: always loaded, so keep them well under harness per-file caps (~24 KB).
-rules="$REPO_DIR/rules/global.md"
-if [[ ! -f "$rules" ]]; then
+# Global rules must exist, vendored blocks must be untouched, and the always-on
+# footprint (rules + skill descriptions) must stay within budget.
+if [[ ! -f "$REPO_DIR/rules/global.md" ]]; then
   fail "rules" "missing rules/global.md"
-elif [[ "$(wc -c <"$rules")" -gt 16000 ]]; then
-  fail "rules" "rules/global.md is over 16 KB; move procedures into skills"
+else
+  python3 "$REPO_DIR/scripts/vendor.py" check >/dev/null || fail "rules" "vendored block check failed (see above)"
+  python3 "$REPO_DIR/scripts/footprint.py" >/dev/null || fail "footprint" "over budget (see above)"
 fi
 
 if ((status == 0)); then

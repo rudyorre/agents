@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Rough, local evals for the skills in this repo.
+"""Rough, local evals for the skills and rules in this repo.
 
 Runs real headless agent sessions (`agy -p --output-format stream-json`) in throwaway
-workspaces and compares *arms* (versions of a skill) on two kinds of cases from
-skills/<name>/evals/evals.json:
+workspaces and compares *arms* (versions of a skill or rule) on two kinds of cases from
+skills/<name>/evals/evals.json (or rules/evals/<name>.json for rules):
 
   triggers  Does the agent load the skill when it should, and stay away when it shouldn't?
             Scored as recall (should_trigger: true) and specificity (should_trigger: false).
@@ -17,6 +17,11 @@ Arms:
 
 The arm's copy of the skill goes in the workspace's .agents/skills/, which takes
 precedence over the globally installed copy, so evals work with the repo installed.
+
+Rule evals (tasks only) A/B a block of rules: the `baseline` arm gets nothing extra, the
+other arms get the rule text as the workspace's AGENTS.md, which harnesses load on top of
+the global rules. That measures what *adding* the rule changes, so it's only clean while
+the rule isn't already in your live global rules (the harness warns if it is).
 
 Usage:
   scripts/eval.py run <skill> [--against REF]... [-n RUNS] [--only triggers|tasks] [options]
@@ -47,12 +52,19 @@ from pathlib import Path
 
 REPO_DIR = Path(__file__).resolve().parent.parent
 SKILLS_DIR = REPO_DIR / "skills"
+RULE_EVALS_DIR = REPO_DIR / "rules" / "evals"
+LIVE_GLOBAL_RULES = Path.home() / ".gemini" / "config" / "AGENTS.md"
 RESULTS_DIR = REPO_DIR / ".evals"
 DEFAULT_WORK_DIR = Path.home() / ".cache" / "agents-evals"
 # Evals run many sessions, so default to the cheapest model. Use `--model default` for agy's own default.
 DEFAULT_MODEL = os.environ.get("AGENTS_EVAL_MODEL", "gemini-4-hydrogen-low")
 # Runs bigger than this (or with -n > 1, or another model) ask for confirmation first.
 MAX_UNCONFIRMED_SESSIONS = 40
+
+# Agent sessions and check commands get these appended to PATH, since a harness or
+# non-login shell often lacks the user's bin dirs (where node, uv, etc. live).
+EXTRA_PATH = [str(Path.home() / ".local" / "bin"), "/opt/homebrew/bin", "/usr/local/bin"]
+ENV = {**os.environ, "PATH": os.pathsep.join([os.environ.get("PATH", ""), *EXTRA_PATH])}
 
 CHECK_TYPES = {
     "response_matches",      # {"pattern": regex}            reply or files it wrote match
@@ -75,21 +87,53 @@ This skill is disabled for this run. Continue without it.
 # --------------------------------------------------------------------------- eval files
 
 
-def eval_file(skill: str) -> Path:
-    return SKILLS_DIR / skill / "evals" / "evals.json"
+def eval_file(name: str) -> Path:
+    """skills/<name>/evals/evals.json, or rules/evals/<name>.json for a rule."""
+    skill = SKILLS_DIR / name / "evals" / "evals.json"
+    rule = RULE_EVALS_DIR / f"{name}.json"
+    return rule if rule.is_file() and not skill.is_file() else skill
 
 
-def load_evals(skill: str) -> dict:
-    path = eval_file(skill)
+def is_rule(data: dict) -> bool:
+    return "rule_name" in data
+
+
+def load_evals(name: str) -> dict:
+    path = eval_file(name)
     if not path.is_file():
-        sys.exit(f"No evals for '{skill}': expected {path.relative_to(REPO_DIR)}")
+        sys.exit(f"No evals for '{name}': expected skills/{name}/evals/evals.json or rules/evals/{name}.json")
     return json.loads(path.read_text())
 
 
-def lint_evals(skill: str, data: dict) -> list[str]:
+def rule_text(data: dict, ref: str | None = None) -> str | None:
+    """The rule block under test: `source` is a file, optionally `#name` of a vendored block."""
+    rel, _, block = data["source"].partition("#")
+    if ref is None:
+        path = REPO_DIR / rel
+        text = path.read_text() if path.is_file() else None
+    else:
+        out = subprocess.run(["git", "-C", str(REPO_DIR), "show", f"{ref}:{rel}"], capture_output=True, text=True)
+        text = out.stdout if out.returncode == 0 else None
+    if text is None or not block:
+        return text
+    m = re.search(rf"<!-- BEGIN vendored: {re.escape(block)} \|.*?-->\n(.*?)\n<!-- END vendored: {re.escape(block)} -->",
+                  text, re.S)
+    return m.group(1) if m else None
+
+
+def lint_evals(name: str, data: dict) -> list[str]:
     errors = []
-    if data.get("skill_name") != skill:
-        errors.append(f"skill_name must be '{skill}'")
+    if is_rule(data):
+        if data.get("rule_name") != name:
+            errors.append(f"rule_name must be '{name}'")
+        if not data.get("source") or rule_text(data) is None:
+            errors.append(f"source '{data.get('source')}' doesn't resolve to rule text")
+        if data.get("triggers"):
+            errors.append("rule evals have tasks only (rules don't trigger)")
+    elif data.get("skill_name") != name:
+        errors.append(f"skill_name must be '{name}'")
+    if not isinstance(data.get("requires", []), list):
+        errors.append("requires must be a list of commands, e.g. [\"node\"]")
     triggers = data.get("triggers", [])
     tasks = data.get("tasks", [])
     if not triggers and not tasks:
@@ -129,11 +173,15 @@ def lint_evals(skill: str, data: dict) -> list[str]:
                 errors.append(f"{where}.checks[{j}] needs 'pattern'")
             if kind == "command" and "run" not in c:
                 errors.append(f"{where}.checks[{j}] needs 'run'")
+            if kind == "skill_read" and is_rule(data):
+                errors.append(f"{where}.checks[{j}] skill_read doesn't apply to rules")
     return errors
 
 
-def skills_with_evals() -> list[str]:
-    return sorted(p.parent.parent.name for p in SKILLS_DIR.glob("*/evals/evals.json"))
+def subjects_with_evals() -> list[str]:
+    skills = [p.parent.parent.name for p in SKILLS_DIR.glob("*/evals/evals.json")]
+    rules = [p.stem for p in RULE_EVALS_DIR.glob("*.json")]
+    return sorted(set(skills + rules))
 
 
 # --------------------------------------------------------------------------- arms
@@ -231,7 +279,7 @@ def run_agent(prompt: str, workdir: Path, opts, mode: str, stop=None) -> Trace:
     text_parts = []
     started = time.monotonic()
     proc = subprocess.Popen(cmd, cwd=workdir, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                            text=True, start_new_session=True)
+                            text=True, start_new_session=True, env=ENV)
     killer = threading.Timer(opts.timeout + 30, lambda: os.killpg(proc.pid, signal.SIGKILL))
     killer.start()
     try:
@@ -292,14 +340,24 @@ def collect_artifacts(trace: Trace, limit: int = 50_000) -> None:
                 pass
 
 
-def make_workspace(root: Path, skill: str, arm: str, files: dict) -> Path:
+def make_workspace(root: Path, name: str, data: dict, arm: str, files: dict) -> Path:
     root.mkdir(parents=True)
     subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-    materialize_arm(skill, arm, root / ".agents" / "skills" / skill)
     for rel, content in files.items():
         path = root / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content)
+    if not is_rule(data):
+        materialize_arm(name, arm, root / ".agents" / "skills" / name)
+    elif arm != "baseline":
+        text = rule_text(data, None if arm == "current" else arm)
+        if text is None:
+            sys.exit(f"Can't find rule '{data['source']}' at '{arm}'")
+        with (root / "AGENTS.md").open("a") as f:  # on top of any fixture AGENTS.md
+            f.write(("\n\n" if (root / "AGENTS.md").stat().st_size else "") + text + "\n")
+    # Commit the starting state so checks can measure the agent's diff (`git diff HEAD`).
+    subprocess.run("git add -A && git -c user.name=eval -c user.email=eval@localhost "
+                   "commit -qm fixture --allow-empty", shell=True, cwd=root, check=True)
     return root
 
 
@@ -329,17 +387,17 @@ def run_check(check: dict, trace: Trace, workdir: Path, skill: str) -> bool:
     if kind == "skill_read":
         return bool(skill_read_paths(trace, skill)) == check.get("expected", True)
     if kind == "command":
-        return subprocess.run(check["run"], shell=True, cwd=workdir,
+        return subprocess.run(check["run"], shell=True, cwd=workdir, env=ENV,
                               capture_output=True).returncode == 0
     raise ValueError(kind)
 
 
-def run_case(case: dict, opts, skill: str, arm: str, run_root: Path) -> dict:
+def run_case(case: dict, opts, skill: str, data: dict, arm: str, run_root: Path) -> dict:
     kind, idx, run = case["kind"], case["index"], case["run"]
     workdir = run_root / arm / f"{kind}-{idx}-{run}"
     item = case["item"]
     if kind == "trigger":
-        make_workspace(workdir, skill, arm, {})
+        make_workspace(workdir, skill, data, arm, {})
         # Stop once the skill loads, or after a few tool calls without it: agents load skills
         # up front, so running the whole task wouldn't change the answer, just burn tokens.
         def stop(t: Trace) -> bool:
@@ -350,7 +408,7 @@ def run_case(case: dict, opts, skill: str, arm: str, run_root: Path) -> dict:
         result = {"triggered": triggered, "passed": triggered == item["should_trigger"],
                   "leaked_global": any(not p.startswith(str(workdir)) for p in reads)}
     else:
-        make_workspace(workdir, skill, arm, item.get("files", {}))
+        make_workspace(workdir, skill, data, arm, item.get("files", {}))
         trace = run_agent(item["prompt"], workdir, opts, item.get("mode", "plan"))
         # The baseline arm has no real skill, so "did it load the skill" checks don't apply.
         applicable = [c for c in item["checks"] if not (arm == "baseline" and c["type"] == "skill_read")]
@@ -522,6 +580,11 @@ def cmd_run(opts) -> int:
         print("\n".join(f"✗ {skill}: {e}" for e in errors), file=sys.stderr)
         return 1
 
+    missing = [c for c in data.get("requires", []) if not shutil.which(c, path=ENV["PATH"])]
+    if missing:
+        print(f"✗ {skill}: needs {', '.join(missing)} on PATH", file=sys.stderr)
+        return 1
+
     arms = ([] if opts.no_baseline else ["baseline"]) + opts.against + ["current"]
     cases = []
     for run in range(opts.runs):
@@ -554,6 +617,11 @@ def cmd_run(opts) -> int:
 
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
     run_root = Path(opts.work_dir).expanduser() / f"{skill}-{stamp}"
+    if is_rule(data) and LIVE_GLOBAL_RULES.is_file():
+        text = (rule_text(data) or "").strip()
+        if text and text in LIVE_GLOBAL_RULES.read_text():
+            print(f"! '{skill}' is already in your live global rules ({LIVE_GLOBAL_RULES}), so every arm"
+                  " has it and the comparison isn't clean.", file=sys.stderr)
     guarded = sorted({REPO_DIR, (Path.home() / "agents").resolve()})
     before = snapshot(guarded)
 
@@ -561,7 +629,7 @@ def cmd_run(opts) -> int:
           file=sys.stderr)
     results = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=opts.jobs) as pool:
-        futures = [pool.submit(run_case, c, opts, skill, arm, run_root) for c, arm in cases]
+        futures = [pool.submit(run_case, c, opts, skill, data, arm, run_root) for c, arm in cases]
         for n, f in enumerate(concurrent.futures.as_completed(futures), 1):
             r = f.result()
             results.append(r)
@@ -608,7 +676,7 @@ def cmd_report(opts) -> int:
 
 def cmd_lint(_opts) -> int:
     status = 0
-    for skill in skills_with_evals():
+    for skill in subjects_with_evals():
         try:
             errors = lint_evals(skill, json.loads(eval_file(skill).read_text()))
         except json.JSONDecodeError as e:
@@ -617,7 +685,7 @@ def cmd_lint(_opts) -> int:
             print(f"✗ {skill}: {e}", file=sys.stderr)
             status = 1
     if status == 0:
-        print(f"✓ evals for {len(skills_with_evals())} skill(s) valid")
+        print(f"✓ evals for {len(subjects_with_evals())} skill(s)/rule(s) valid")
     return status
 
 
@@ -629,6 +697,9 @@ def cmd_list(_opts) -> int:
             print(f"{skill:<24} {len(data.get('triggers', []))} triggers, {len(data.get('tasks', []))} tasks")
         else:
             print(f"{skill:<24} (no evals)")
+    for path in sorted(RULE_EVALS_DIR.glob("*.json")):
+        data = json.loads(path.read_text())
+        print(f"{path.stem:<24} rule ({data.get('source')}): {len(data.get('tasks', []))} tasks")
     return 0
 
 
