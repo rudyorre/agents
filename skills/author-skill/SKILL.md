@@ -77,6 +77,6 @@ any bigger run; `eval.py` refuses those without `--yes`.
 ## 5. Commit
 
 Commit on a new branch in `$REPO` with a message like `Add <name> skill` or
-`Add rule: <summary>`. Ask the user before pushing or opening a PR. If evals
-ran, put the output of `scripts/eval.py report <name>` in the PR description
-and fill in its **Token change** line.
+`Add rule: <summary>`, then push and open a PR. If evals ran, put the output of
+`scripts/eval.py report <name>` in the PR description and fill in its
+**Token change** line.
