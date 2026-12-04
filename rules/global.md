@@ -12,6 +12,7 @@ always/never preferences. Multi-step procedures belong in a skill.
 - Work on a branch. Never commit directly to `main` and never force-push
   without asking.
 - Deliver changes as a PR for me to review. Don't merge it yourself.
+- Prefix any PR/issue description or comment you write with `[Agent]`.
 - Never commit secrets, tokens, or credentials.
 
 ## Working style
