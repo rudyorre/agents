@@ -104,6 +104,7 @@ into `references/`.
 | Skill                                          | Description                                                      |
 | :--------------------------------------------- | :--------------------------------------------------------------- |
 | [`author-skill`](skills/author-skill/SKILL.md) | Create or update a skill or rule in this repo                    |
+| [`google-tasks`](skills/google-tasks/SKILL.md) | Add tasks to Google Tasks, linked to the source conversation     |
 | [`name-project`](skills/name-project/SKILL.md) | Brainstorm and collision-check names for projects, repos, & CLIs |
 
 ## License
