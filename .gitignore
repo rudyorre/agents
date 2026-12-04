@@ -3,3 +3,4 @@
 *~
 .evals/
 __pycache__/
+.worktrees/

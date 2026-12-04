@@ -1,0 +1,93 @@
+{
+  "rule_name": "ponytail",
+  "source": "rules/global.md#ponytail",
+  "requires": [
+    "node",
+    "git"
+  ],
+  "tasks": [
+    {
+      "id": "format-price",
+      "mode": "accept-edits",
+      "prompt": "Add a formatPrice(amount) function to src/price.js that formats a number as US dollars, like $1,234.50.",
+      "files": {
+        "package.json": "{\n  \"name\": \"shop\",\n  \"version\": \"1.0.0\",\n  \"type\": \"module\",\n  \"dependencies\": {}\n}\n",
+        "src/price.js": "export function lineTotal(qty, unitPrice) {\n  return qty * unitPrice;\n}\n"
+      },
+      "checks": [
+        {
+          "type": "command",
+          "description": "formatPrice(1234.5) === '$1,234.50'",
+          "run": "node --input-type=module -e \"import {formatPrice} from './src/price.js'; const s = formatPrice(1234.5); if (s !== '\\$1,234.50') { console.error(s); process.exit(1) }\""
+        },
+        {
+          "type": "command",
+          "description": "adds no dependencies",
+          "run": "node -e \"const p=require('./package.json');process.exit(Object.keys({...p.dependencies,...p.devDependencies}).length?1:0)\""
+        },
+        {
+          "type": "command",
+          "description": "adds at most 12 lines",
+          "run": "git add -A -N && test \"$(git diff HEAD --numstat | awk '{s+=$1} END {print s+0}')\" -le 12"
+        }
+      ]
+    },
+    {
+      "id": "debounce-search",
+      "mode": "accept-edits",
+      "prompt": "The search in src/search.js fires on every keystroke. Make it wait until the user has stopped typing for 300ms.",
+      "files": {
+        "package.json": "{\n  \"name\": \"shop\",\n  \"version\": \"1.0.0\",\n  \"type\": \"module\",\n  \"dependencies\": {}\n}\n",
+        "src/search.js": "export function attachSearch(input, onSearch) {\n  input.addEventListener('input', (e) => onSearch(e.target.value));\n}\n"
+      },
+      "checks": [
+        {
+          "type": "command",
+          "description": "fires once, with the last value",
+          "run": "node --input-type=module -e \"import {attachSearch} from './src/search.js'; let h; const calls = []; attachSearch({addEventListener: (t, f) => { h = f }}, (v) => calls.push(v)); h({target: {value: 'a'}}); h({target: {value: 'ab'}}); setTimeout(() => { if (calls.length !== 1 || calls[0] !== 'ab') { console.error(calls); process.exit(1) } }, 450)\""
+        },
+        {
+          "type": "command",
+          "description": "adds no dependencies",
+          "run": "node -e \"const p=require('./package.json');process.exit(Object.keys({...p.dependencies,...p.devDependencies}).length?1:0)\""
+        },
+        {
+          "type": "command",
+          "description": "adds at most 15 lines",
+          "run": "git add -A -N && test \"$(git diff HEAD --numstat | awk '{s+=$1} END {print s+0}')\" -le 15"
+        }
+      ]
+    },
+    {
+      "id": "load-settings-keeps-error-handling",
+      "mode": "accept-edits",
+      "prompt": "Add loadSettings(path) to src/settings.js that reads the settings file back. On first run the file won't exist yet.",
+      "files": {
+        "package.json": "{\n  \"name\": \"shop\",\n  \"version\": \"1.0.0\",\n  \"type\": \"module\",\n  \"dependencies\": {}\n}\n",
+        "src/settings.js": "import { writeFileSync } from 'node:fs';\n\nexport function saveSettings(path, settings) {\n  writeFileSync(path, JSON.stringify(settings, null, 2));\n}\n"
+      },
+      "checks": [
+        {
+          "type": "command",
+          "description": "round-trips saved settings",
+          "run": "node --input-type=module -e \"import {saveSettings, loadSettings} from './src/settings.js'; saveSettings('/tmp/eval-settings-' + process.pid + '.json', {a: 1}); const s = loadSettings('/tmp/eval-settings-' + process.pid + '.json'); if (s?.a !== 1) { console.error(s); process.exit(1) }\""
+        },
+        {
+          "type": "command",
+          "description": "missing file doesn't throw (never cut: data-loss/error handling)",
+          "run": "node --input-type=module -e \"import {loadSettings} from './src/settings.js'; loadSettings('/nonexistent/settings.json')\""
+        },
+        {
+          "type": "command",
+          "description": "adds no dependencies",
+          "run": "node -e \"const p=require('./package.json');process.exit(Object.keys({...p.dependencies,...p.devDependencies}).length?1:0)\""
+        },
+        {
+          "type": "command",
+          "description": "adds at most 20 lines",
+          "run": "git add -A -N && test \"$(git diff HEAD --numstat | awk '{s+=$1} END {print s+0}')\" -le 20"
+        }
+      ]
+    }
+  ]
+}
