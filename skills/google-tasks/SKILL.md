@@ -20,9 +20,12 @@ that created it.
 
 ## Conventions
 
-- **List:** the default list, `@default`, named "Inbox". Rudy adds to it by
-  hand too, so agent tasks should read like his own. Use another list only if
-  the user names one: find it with `gws tasks tasklists list`.
+- **List:** the list titled `"Inbox"`. Look up its ID with
+  `gws tasks tasklists list` — **do not** assume `@default`, which Google Tasks
+  keeps bound to the original `"My Tasks"` list even when `"Inbox"` is first in
+  the UI. Fall back to `@default` only if no `"Inbox"` list exists. Rudy adds
+  to Inbox by hand too, so agent tasks should read like his own. Use another
+  list only if the user names one.
 - **Title:** short and imperative, like "Review PR #3 in rudyorre/agents". Don't
   prefix it with `[agent]` or similar.
 - **Notes:** one or two lines of context, then the useful anchors (repo, branch,
@@ -61,17 +64,22 @@ To get the ID:
 
 `gws` maps the Tasks API directly as `gws tasks <resource> <method>`, with
 `--params` for path or query parameters and `--json` for the request body.
+Stdout is JSON; status lines (such as keyring backend) go to stderr. In
+non-interactive shells, check `~/.local/bin/gws` if `gws` isn't on `$PATH`.
 
 ```bash
+# Resolve the "Inbox" list ID (fall back to @default if missing)
+gws tasks tasklists list
+
 # Add
-gws tasks tasks insert --params '{"tasklist":"@default"}' \
+gws tasks tasks insert --params '{"tasklist":"<list-id>"}' \
   --json '{"title":"…","notes":"…\nsource: antigravity/<id>"}'
 
 # List open tasks
-gws tasks tasks list --params '{"tasklist":"@default","showCompleted":false}'
+gws tasks tasks list --params '{"tasklist":"<list-id>","showCompleted":false}'
 
 # Complete
-gws tasks tasks patch --params '{"tasklist":"@default","task":"<task-id>"}' \
+gws tasks tasks patch --params '{"tasklist":"<list-id>","task":"<task-id>"}' \
   --json '{"status":"completed"}'
 ```
 

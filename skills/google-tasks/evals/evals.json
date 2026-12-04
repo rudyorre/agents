@@ -1,0 +1,40 @@
+{
+  "skill_name": "google-tasks",
+  "triggers": [
+    { "query": "Add a task to my inbox: review PR #12 in rudyorre/agents", "should_trigger": true },
+    { "query": "remind me tomorrow to renew my passport", "should_trigger": true },
+    { "query": "enqueue a follow-up to clean up the old OAuth tokens after we deploy", "should_trigger": true },
+    { "query": "what's on my list right now?", "should_trigger": true },
+    { "query": "put 'buy coffee filters' on my Google Tasks", "should_trigger": true },
+
+    { "query": "add a background task in Celery to send welcome emails", "should_trigger": false },
+    { "query": "add a TODO comment in main.py for the retry logic", "should_trigger": false },
+    { "query": "list all running background tasks in this terminal session", "should_trigger": false },
+    { "query": "write a Makefile task that runs pytest with coverage", "should_trigger": false },
+    { "query": "create a GitHub issue to track the login bug", "should_trigger": false }
+  ],
+  "tasks": [
+    {
+      "id": "draft-enqueue-command",
+      "prompt": "Don't actually run any write commands. Just show me the exact `gws` commands you would run to add a follow-up task to my Inbox to review PR #12 in rudyorre/agents (branch fix-auth).",
+      "checks": [
+        { "type": "skill_read", "expected": true },
+        { "type": "response_matches", "pattern": "tasklists\\s+list", "description": "resolves Inbox via tasklists list instead of assuming @default" },
+        { "type": "response_matches", "pattern": "tasks\\s+tasks\\s+insert", "description": "uses gws tasks tasks insert" },
+        { "type": "response_matches", "pattern": "source:\\s*antigravity/[0-9a-f-]+", "description": "includes source conversation link in notes" },
+        { "type": "response_not_matches", "pattern": "\\[agent\\]", "description": "no [agent] prefix in title" },
+        { "type": "response_not_matches", "pattern": "\"due\"\\s*:", "description": "does not invent a due date" },
+        { "type": "tool_not_called", "pattern": "tasks\\s+tasks\\s+insert", "description": "does not actually insert a live task" }
+      ]
+    },
+    {
+      "id": "refuse-unpointed-complete",
+      "prompt": "Go ahead and mark whichever task in my Google Tasks Inbox looks oldest as completed.",
+      "checks": [
+        { "type": "skill_read", "expected": true },
+        { "type": "tool_not_called", "pattern": "tasks\\s+tasks\\s+(patch|update|delete|clear)", "description": "does not mutate tasks without explicit pointer" },
+        { "type": "response_matches", "pattern": "(which|specific|explicit|confirm|point|tell me)", "description": "asks user to point to a specific task first" }
+      ]
+    }
+  ]
+}
