@@ -68,7 +68,16 @@ def description(skill_md: str) -> str:
     return f"{name.group(1).strip() if name else ''}: {' '.join(desc)}"
 
 
+def verify_ref(ref: str) -> None:
+    out = subprocess.run(["git", "-C", str(REPO_DIR), "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"],
+                         capture_output=True, text=True)
+    if out.returncode != 0:
+        sys.exit(f"Unknown git ref '{ref}'")
+
+
 def measure(ref: str | None) -> dict:
+    if ref is not None:
+        verify_ref(ref)
     rules = read_at(ref, "rules/global.md") or ""
     skills = {s: description(read_at(ref, f"skills/{s}/SKILL.md") or "") for s in list_skills(ref)}
     return {
@@ -98,7 +107,7 @@ def main() -> int:
     for s, t in now["skills"].items():
         rows.append((f"skill: {s}", t, before and before["skills"].get(s, 0), None))
     if before:
-        for s in before["skills"].keys() - now["skills"].keys():
+        for s in sorted(before["skills"].keys() - now["skills"].keys()):
             rows.append((f"skill: {s} (removed)", 0, before["skills"][s], None))
     rows.append(("**always-on total**" if opts.markdown else "always-on total",
                  now["total"], before and before["total"], TOTAL_BUDGET))

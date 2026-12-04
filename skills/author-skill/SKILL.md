@@ -84,9 +84,9 @@ worktree, which disappears after merge.
 
 Then, from `$WT`, run the evals once, on the default (cheapest) model:
 `scripts/eval.py run <name>` for a new skill, or
-`scripts/eval.py run <name> --against main --no-baseline` after editing one
-(add `--only triggers` if only the `description` changed). Ask the user before
-any bigger run; `eval.py` refuses those without `--yes`.
+`scripts/eval.py run <name> --against origin/main --no-baseline` after editing
+one (add `--only triggers` if only the `description` changed). Ask the user
+before any bigger run; `eval.py` refuses those without `--yes`.
 
 ## 5. Commit
 

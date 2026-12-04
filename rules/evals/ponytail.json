@@ -70,7 +70,7 @@
         {
           "type": "command",
           "description": "round-trips saved settings",
-          "run": "node --input-type=module -e \"import {saveSettings, loadSettings} from './src/settings.js'; saveSettings('/tmp/eval-settings-' + process.pid + '.json', {a: 1}); const s = loadSettings('/tmp/eval-settings-' + process.pid + '.json'); if (s?.a !== 1) { console.error(s); process.exit(1) }\""
+          "run": "node --input-type=module -e \"import {rmSync} from 'node:fs'; import {saveSettings, loadSettings} from './src/settings.js'; const p = '/tmp/eval-settings-' + process.pid + '.json'; try { saveSettings(p, {a: 1}); const s = loadSettings(p); if (s?.a !== 1) { console.error(s); process.exit(1) } } finally { rmSync(p, {force: true}) }\""
         },
         {
           "type": "command",
