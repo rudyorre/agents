@@ -231,6 +231,7 @@ a **Token change** line where you explain the increase rather than hide it.
 | [`google-docs`](skills/google-docs/SKILL.md)   | Create and safely edit Google Drive/Docs (Markdown `.md` first)  |
 | [`google-tasks`](skills/google-tasks/SKILL.md) | Add tasks to Google Tasks, linked to the source conversation     |
 | [`name-project`](skills/name-project/SKILL.md) | Brainstorm and collision-check names for projects, repos, & CLIs |
+| [`research-product`](skills/research-product/SKILL.md) | Anti-hype buyer's research for gear, software, & big-ticket items |
 
 ## License
 
