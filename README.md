@@ -227,10 +227,11 @@ a **Token change** line where you explain the increase rather than hide it.
 
 | Skill                                          | Description                                                      |
 | :--------------------------------------------- | :--------------------------------------------------------------- |
-| [`author-skill`](skills/author-skill/SKILL.md) | Create or update a skill or rule in this repo                    |
-| [`google-docs`](skills/google-docs/SKILL.md)   | Create and safely edit Google Drive/Docs (Markdown `.md` first)  |
-| [`google-tasks`](skills/google-tasks/SKILL.md) | Add tasks to Google Tasks, linked to the source conversation     |
-| [`name-project`](skills/name-project/SKILL.md) | Brainstorm and collision-check names for projects, repos, & CLIs |
+| [`author-skill`](skills/author-skill/SKILL.md)         | Create or update a skill or rule in this repo                    |
+| [`google-calendar`](skills/google-calendar/SKILL.md)   | Check and manage Google Calendar events via `gws`                |
+| [`google-docs`](skills/google-docs/SKILL.md)           | Create and safely edit Google Drive/Docs (Markdown `.md` first)  |
+| [`google-tasks`](skills/google-tasks/SKILL.md)         | Add tasks to Google Tasks, linked to the source conversation     |
+| [`name-project`](skills/name-project/SKILL.md)         | Brainstorm and collision-check names for projects, repos, & CLIs |
 
 ## License
 
