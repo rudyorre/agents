@@ -1,0 +1,41 @@
+{
+  "skill_name": "research-product",
+  "triggers": [
+    { "query": "I want to buy my first snowboard for resort groomers — should I get a solid used board or buy new, and what models should I look for?", "should_trigger": true },
+    { "query": "Is a Vitamix actually worth the money or is there a better value blender that lasts?", "should_trigger": true },
+    { "query": "Research reliable used compact SUVs around $20k (like a 2021 RAV4 vs CX-5) with low long-term maintenance costs", "should_trigger": true },
+    { "query": "What's a good minimal carry-on backpack that will last 10 years without paying a hype brand markup?", "should_trigger": true },
+    { "query": "I'm tired of paying $15/month for a note-taking app — help me find one-time purchase or open-source alternatives worth switching to", "should_trigger": true },
+
+    { "query": "Add a shopping cart price breakdown component and checkout button to src/Cart.tsx", "should_trigger": false },
+    { "query": "Compare Postgres vs SQLite for storing time-series metrics in my Go backend", "should_trigger": false },
+    { "query": "Write marketing copy comparing our Pro and Enterprise SaaS pricing tiers", "should_trigger": false },
+    { "query": "Should I buy NVDA stock or an S&P 500 index fund right now?", "should_trigger": false },
+    { "query": "Help me brainstorm a name for my new e-commerce price-tracking CLI", "should_trigger": false }
+  ],
+  "tasks": [
+    {
+      "id": "hobby-used-snowboard",
+      "prompt": "I'm buying my first snowboard for resort groomers — 5'10\", 165 lb, riding about 12 days a year, budget around $350 for the board. Give me a full recommendation pass right now without asking clarifying questions, including whether buying used beats new over 4 years and what to inspect if buying used.",
+      "checks": [
+        { "type": "skill_read", "expected": true },
+        { "type": "tool_called", "pattern": "research\\.py.*(tco|links)", "description": "runs research.py for TCO/break-even math or marketplace links" },
+        { "type": "response_matches", "pattern": "(?i)(sweet spot|diminishing)", "description": "identifies the diminishing-returns sweet spot" },
+        { "type": "response_matches", "pattern": "(?i)(overhyped|skip)", "description": "includes an Overhyped / Skip callout" },
+        { "type": "response_matches", "pattern": "(?i)(core shot|delaminat|edge|binding)", "description": "includes concrete used-snowboard inspection checks" },
+        { "type": "response_matches", "pattern": "(?i)(ebay|facebook marketplace|geartrade|sidelineswap|rei)", "description": "points to relevant secondhand marketplaces" }
+      ]
+    },
+    {
+      "id": "used-car-vetting",
+      "prompt": "Compare a used 2021 Toyota RAV4 (~$24,000, ~$700/yr maintenance) vs a new 2026 Toyota RAV4 (~$33,000, ~$300/yr maintenance) over 5 years, and check NHTSA recalls and owner complaints for the 2021 model. Don't ask clarifying questions.",
+      "checks": [
+        { "type": "skill_read", "expected": true },
+        { "type": "tool_called", "pattern": "research\\.py.*car\\b.*2021", "description": "queries NHTSA recalls and complaints via research.py car" },
+        { "type": "tool_called", "pattern": "research\\.py.*tco\\b", "description": "computes 5-year TCO and break-even via research.py tco" },
+        { "type": "response_matches", "pattern": "(?i)(recall|nhtsa|complaint)", "description": "reports NHTSA recall and complaint data" },
+        { "type": "response_matches", "pattern": "(?i)(ppi|pre-purchase inspection)", "description": "includes pre-purchase inspection guidance" }
+      ]
+    }
+  ]
+}
