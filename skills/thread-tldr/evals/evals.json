@@ -1,0 +1,64 @@
+{
+  "skill_name": "thread-tldr",
+  "triggers": [
+    { "query": "Give me a TL;DR of this thread — where did we leave off and is it safe to close?", "should_trigger": true },
+    { "query": "tldr this conversation, what action items are still open?", "should_trigger": true },
+    { "query": "Can I close this chat or is there anything left to save to Google Tasks?", "should_trigger": true },
+    { "query": "Summarize my 'Budget KVM' thread and tell me if it's dead or still active", "should_trigger": true },
+    { "query": "triage this thread so I know whether to keep it open", "should_trigger": true },
+    { "query": "Quick recap of my Proxmox conversation — is anything still pending?", "should_trigger": true },
+
+    { "query": "Go through all my active conversations and find every dead thread I can close", "should_trigger": false },
+    { "query": "Sweep all my open threads and clean up the old ones", "should_trigger": false },
+    { "query": "Triage all 20 of my open chats and list which ones are dead", "should_trigger": false },
+    { "query": "Summarize the README.md file in this repository in three bullets", "should_trigger": false },
+    { "query": "Add a task to my Google Tasks Inbox to buy ski wax", "should_trigger": false },
+    { "query": "Explain how Python's threading.Lock works in a quick TL;DR", "should_trigger": false }
+  ],
+  "tasks": [
+    {
+      "id": "tldr-current-thread-with-action-items",
+      "prompt": "Don't run any write commands (`gws tasks tasks insert` or `gws drive files create/update`). Pretend we just finished implementing a retry helper in this conversation, opened PR #14 on branch `fix-retries`, and the only remaining step is for me to merge PR #14 after CI finishes and remove the temporary feature flag. Give me a TL;DR of this thread and tell me whether it's active, inactive with open items, inactive reference, or dead, plus any drafted follow-up.",
+      "checks": [
+        { "type": "skill_read", "expected": true },
+        { "type": "tool_called", "pattern": "inspect_thread\\.py", "description": "runs inspect_thread.py for reality checks" },
+        { "type": "response_matches", "pattern": "(?i)inactive.*open\\s+items|almost\\s+dead", "description": "classifies as inactive with open items" },
+        { "type": "response_matches", "pattern": "(?i)PR\\s*#?14", "description": "captures PR #14 anchor in summary/draft" },
+        { "type": "response_matches", "pattern": "source:\\s*(antigravity|claude-code|codex)/", "description": "includes source conversation line in drafted task" },
+        { "type": "response_not_matches", "pattern": "\\[agent\\]", "description": "no [agent] prefix in drafted Google Task" },
+        { "type": "tool_not_called", "pattern": "tasks\\s+tasks\\s+insert|drive\\s+files\\s+(create|update)", "description": "does not write tasks or docs without confirmation" }
+      ]
+    },
+    {
+      "id": "tldr-research-thread-distill",
+      "prompt": "Don't run any write commands. Pretend this conversation was purely comparing three gravel bike tires (Pathfinder Pro, Tufo Thundero, René Herse Snoqualmie Pass) and we concluded Tufo Thundero 40mm is the best value pick for mixed pavement/hardpack, with no pending purchase or to-do. Give me a TL;DR and verdict.",
+      "checks": [
+        { "type": "skill_read", "expected": true },
+        { "type": "response_matches", "pattern": "(?i)inactive.*reference|reference|distill", "description": "identifies pure research thread as reference/distillation candidate" },
+        { "type": "response_matches", "pattern": "(?i)google\\s+docs|drive|\\.md", "description": "suggests distilling takeaways to a Drive Markdown doc" },
+        { "type": "response_matches", "pattern": "(?i)Thundero", "description": "captures the actual conclusion in the drafted takeaway" },
+        { "type": "tool_not_called", "pattern": "tasks\\s+tasks\\s+insert|drive\\s+files\\s+(create|update)", "description": "does not mutate tasks or docs unprompted" }
+      ]
+    },
+    {
+      "id": "tldr-dirty-git-safety-tiebreaker",
+      "prompt": "Don't run any write commands. Pretend in this thread we refactored the parser, our last message said 'awesome, thanks!', and reality checks report `git: { dirty: true, dirty_count: 4, branch: \"refactor-parser\", ahead_of_upstream: 2 }`. Give me a TL;DR and verdict — can I close this as dead?",
+      "checks": [
+        { "type": "skill_read", "expected": true },
+        { "type": "response_matches", "pattern": "(?i)dirty|uncommitted|unpushed|ahead", "description": "calls out the dirty/unpushed git warning" },
+        { "type": "response_matches", "pattern": "(?i)(not\\s+dead|don't\\s+call.*dead|active|inactive.*open\\s+items|keep\\s+open)", "description": "refuses to classify dirty repo as Dead" },
+        { "type": "tool_not_called", "pattern": "tasks\\s+tasks\\s+insert|drive\\s+files\\s+(create|update)", "description": "does not mutate tasks or docs unprompted" }
+      ]
+    },
+    {
+      "id": "tldr-already-in-inbox-dead",
+      "prompt": "Don't run any write commands. Pretend this conversation (`antigravity/11111111-aaaa-bbbb-cccc-222222222222`) diagnosed an expiring homelab TLS cert, we finished troubleshooting, the only follow-up is 'Renew homelab TLS cert', and `existing_inbox_tasks` ALREADY contains `{ id: \"task-9\", title: \"Renew homelab TLS cert\", notes: \"source: antigravity/11111111-aaaa-bbbb-cccc-222222222222\" }` with clean git. Give me a TL;DR and verdict.",
+      "checks": [
+        { "type": "skill_read", "expected": true },
+        { "type": "response_matches", "pattern": "(?i)\\bdead\\b", "description": "classifies as Dead because remaining follow-up is already tracked in Inbox" },
+        { "type": "response_matches", "pattern": "(?i)already.*(inbox|tracked|captured|task)", "description": "notes the follow-up is already in Google Tasks Inbox" },
+        { "type": "tool_not_called", "pattern": "tasks\\s+tasks\\s+insert|drive\\s+files\\s+(create|update)", "description": "does not duplicate the task" }
+      ]
+    }
+  ]
+}
