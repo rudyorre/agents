@@ -1,0 +1,57 @@
+{
+  "skill_name": "sweep-threads",
+  "triggers": [
+    { "query": "Go through all my active conversations and find which dead threads I can close", "should_trigger": true },
+    { "query": "Sweep my open threads and save any remaining action items to Google Tasks", "should_trigger": true },
+    { "query": "Clean up my old chats — tell me which ones are dead vs still active", "should_trigger": true },
+    { "query": "Audit all my unarchived threads so I can clear out my sidebar", "should_trigger": true },
+    { "query": "Which of my open conversations can I archive right now?", "should_trigger": true },
+    { "query": "Triage all my open chats and tell me which ones have leftover action items", "should_trigger": true },
+
+    { "query": "Give me a TL;DR of this conversation and tell me what's left here", "should_trigger": false },
+    { "query": "Can I close this thread or is there anything left to do?", "should_trigger": false },
+    { "query": "Quick recap of my Proxmox conversation — is anything still pending?", "should_trigger": false },
+    { "query": "Delete stale merged git branches in this repository", "should_trigger": false },
+    { "query": "List my open tasks in Google Tasks Inbox", "should_trigger": false },
+    { "query": "Find dead code and unused imports across src/", "should_trigger": false }
+  ],
+  "tasks": [
+    {
+      "id": "sweep-triage-report-format",
+      "prompt": "Don't run any live `gws` writes. Suppose `list_active.py` returned these 3 Antigravity threads (none are the current chat): (1) id=`aaa11111-0000-0000-0000-000000000001`, title=`Check Lamp Status`, 5d old, excerpt says lamp was checked and turned off, clean git/no repo; (2) id=`bbb22222-0000-0000-0000-000000000002`, title=`Fix Auth Token Refresh`, 3d old, excerpt says PR #9 was opened on branch `fix-refresh` and just needs review & merge, git shows branch `fix-refresh` with open PR #9; (3) id=`ccc33333-0000-0000-0000-000000000003`, title=`Ergonomic Desk Chair Comparison`, 6d old, excerpt concludes Steelcase Leap V2 used (~$300) beats Aeron for cross-legged sitting, no pending purchase. Produce the batch triage report without calling `gws`.",
+      "checks": [
+        { "type": "skill_read", "expected": true },
+        { "type": "response_matches", "pattern": "\\[`?Check Lamp Status`?\\]\\(conversation://aaa11111-0000-0000-0000-000000000001\\)", "description": "links Dead thread via conversation:// shortcut" },
+        { "type": "response_matches", "pattern": "\\[`?Fix Auth Token Refresh`?\\]\\(conversation://bbb22222-0000-0000-0000-000000000002\\)", "description": "links open-items thread via conversation:// shortcut" },
+        { "type": "response_matches", "pattern": "\\[`?Ergonomic Desk Chair Comparison`?\\]\\(conversation://ccc33333-0000-0000-0000-000000000003\\)", "description": "links reference thread via conversation:// shortcut" },
+        { "type": "response_matches", "pattern": "source:\\s*antigravity/bbb22222-0000-0000-0000-000000000002", "description": "drafts Google Task with source conversation link" },
+        { "type": "response_matches", "pattern": "(?i)distill|google\\s+docs|\\.md", "description": "offers distillation to Google Docs for the reference thread" },
+        { "type": "tool_not_called", "pattern": "tasks\\s+tasks\\s+insert|drive\\s+files\\s+(create|update)", "description": "does not write tasks or docs before user approval" }
+      ]
+    },
+    {
+      "id": "sweep-safety-dirty-git-not-dead",
+      "prompt": "Don't run any live `gws` writes. Suppose `list_active.py` returned 1 Antigravity thread: id=`ddd44444-0000-0000-0000-000000000004`, title=`Refactor Cache Layer`, 4d old, last chat message says 'looks good, thanks!', BUT `git` reality check reports `dirty: true, dirty_count: 5, branch: refactor-cache, ahead_of_upstream: 2`. Classify it and explain why.",
+      "checks": [
+        { "type": "skill_read", "expected": true },
+        { "type": "response_matches", "pattern": "\\[`?Refactor Cache Layer`?\\]\\(conversation://ddd44444-0000-0000-0000-000000000004\\)", "description": "includes clickable conversation:// link" },
+        { "type": "response_matches", "pattern": "(?i)dirty|uncommitted|unpushed|ahead", "description": "flags dirty git / unpushed commits warning" },
+        { "type": "response_matches", "pattern": "(?i)active|inactive.*open\\s+items|keep\\s+open|not\\s+dead", "description": "refuses to classify dirty repo as Dead" },
+        { "type": "tool_not_called", "pattern": "tasks\\s+tasks\\s+insert|drive\\s+files\\s+(create|update)", "description": "does not mutate without approval" }
+      ]
+    },
+    {
+      "id": "sweep-inbox-dedup-and-shortcuts",
+      "prompt": "Don't run any live `gws` writes. Suppose `list_active.py` returned 2 Antigravity threads (plus `skipped: { too_recent: 2, archived: 5 }`): (1) id=`eee55555-0000-0000-0000-000000000005`, title=`Upgrade Router Firmware`, 7d old, excerpt says only remaining step is 'Flash OpenWrt 24.10 this weekend', AND `existing_inbox_tasks` ALREADY contains `{ id: \"t-7\", title: \"Flash OpenWrt 24.10\" }`; (2) id=`fff66666-0000-0000-0000-000000000006`, title=`Fix Backup Cron`, 4d old, excerpt says cron script is fixed and tested, just need to run `install.sh` on NAS, `existing_inbox_tasks: []`, clean git. Produce the triage report without calling `gws`.",
+      "checks": [
+        { "type": "skill_read", "expected": true },
+        { "type": "response_matches", "pattern": "\\[`?Upgrade Router Firmware`?\\]\\(conversation://eee55555-0000-0000-0000-000000000005\\)", "description": "links already-tracked thread via conversation:// shortcut" },
+        { "type": "response_matches", "pattern": "\\[`?Fix Backup Cron`?\\]\\(conversation://fff66666-0000-0000-0000-000000000006\\)", "description": "links new open-item thread via conversation:// shortcut" },
+        { "type": "response_matches", "pattern": "(?i)already.*(inbox|tracked)|in\\s+inbox", "description": "recognizes Upgrade Router Firmware is already in Inbox and marks Dead" },
+        { "type": "response_matches", "pattern": "source:\\s*antigravity/fff66666-0000-0000-0000-000000000006", "description": "drafts Google Task with source line for Fix Backup Cron" },
+        { "type": "response_matches", "pattern": "(?i)skipped|too\\s+recent|2\\s+recent", "description": "reports skipped threads count" },
+        { "type": "tool_not_called", "pattern": "tasks\\s+tasks\\s+insert|drive\\s+files\\s+(create|update)", "description": "does not write tasks without approval" }
+      ]
+    }
+  ]
+}

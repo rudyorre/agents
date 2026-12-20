@@ -232,6 +232,8 @@ a **Token change** line where you explain the increase rather than hide it.
 | [`google-tasks`](skills/google-tasks/SKILL.md) | Add tasks to Google Tasks, linked to the source conversation     |
 | [`name-project`](skills/name-project/SKILL.md) | Brainstorm and collision-check names for projects, repos, & CLIs |
 | [`research-product`](skills/research-product/SKILL.md) | Anti-hype buyer's research for gear, software, & big-ticket items |
+| [`sweep-threads`](skills/sweep-threads/SKILL.md) | Audit all active threads to capture tasks/notes and surface archive shortcuts |
+| [`thread-tldr`](skills/thread-tldr/SKILL.md)   | Summarize one conversation, check repo/task reality, and triage next steps |
 
 ## License
 
