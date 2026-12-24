@@ -34,12 +34,13 @@ git clone git@github.com:rudyorre/agents.git ~/agents && ~/agents/install.sh
 global rules file, into every harness installed on the machine. It skips any
 harness whose config directory doesn't exist.
 
-| Harness     | Skills                     | Global rules                 |
-| :---------- | :------------------------- | :--------------------------- |
-| Antigravity | `~/.gemini/config/skills/` | `~/.gemini/config/AGENTS.md` |
-| Claude Code | `~/.claude/skills/`        | `~/.claude/CLAUDE.md`        |
-| Codex       | `~/.codex/skills/`         | `~/.codex/AGENTS.md`         |
-| Cross-agent | `~/.agents/skills/`        | —                            |
+| Harness                  | Skills                     | Global rules                                            |
+| :----------------------- | :------------------------- | :------------------------------------------------------ |
+| Antigravity              | `~/.gemini/config/skills/` | `~/.gemini/config/AGENTS.md`                            |
+| Antigravity (T3 Code)    | — *(bridged via `skills.json`)* | `~/.t3/userdata/providers/antigravity/*/config/AGENTS.md` |
+| Claude Code              | `~/.claude/skills/`        | `~/.claude/CLAUDE.md`                                   |
+| Codex                    | `~/.codex/skills/`         | `~/.codex/AGENTS.md`                                    |
+| Cross-agent              | `~/.agents/skills/`        | —                                                       |
 
 - **Live on pull.** Symlinks point at `~/agents`, so `git pull` updates every
   harness immediately and `author-skill` can locate the repo. Keep `~/agents`

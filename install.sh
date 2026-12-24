@@ -68,7 +68,7 @@ is_ours() {
 # Print one target per line: the override list if set, else field $2 (1-based, after the
 # harness root) of every default entry whose harness root exists.
 resolve_targets() {
-  local override="$1" field="$2" entry root skills rules value
+  local override="$1" field="$2" entry root skills rules value dir
   if [[ -n "$override" ]]; then
     tr ':' '\n' <<<"$override" | sed '/^$/d'
     return 0
@@ -79,6 +79,13 @@ resolve_targets() {
     if ((field == 1)); then value="$skills"; else value="$rules"; fi
     [[ -n "$value" ]] && printf '%s\n' "$value"
   done
+  # T3 Code isolates Antigravity's GEMINI_HOME per profile and bridges skills/MCP, not AGENTS.md.
+  if ((field == 2)); then
+    for dir in "$HOME"/.t3/userdata/providers/antigravity/*/config; do
+      [[ -d "$dir" ]] || continue
+      printf '%s\n' "$dir/AGENTS.md"
+    done
+  fi
   return 0
 }
 

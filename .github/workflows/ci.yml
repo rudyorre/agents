@@ -36,7 +36,8 @@ jobs:
       - name: Install smoke test
         run: |
           export HOME="$(mktemp -d)"
-          mkdir -p "$HOME/.claude" "$HOME/.gemini/config"
+          mkdir -p "$HOME/.claude" "$HOME/.gemini/config" \
+            "$HOME/.t3/userdata/providers/antigravity/test-profile/config"
 
           ./install.sh
           for skill in skills/*/; do
@@ -46,9 +47,11 @@ jobs:
           done
           test -L "$HOME/.claude/CLAUDE.md"
           test -L "$HOME/.gemini/config/AGENTS.md"
+          test -L "$HOME/.t3/userdata/providers/antigravity/test-profile/config/AGENTS.md"
           test ! -e "$HOME/.codex"   # harnesses that aren't installed are skipped
 
           ./install.sh               # idempotent
           ./install.sh --uninstall
           test -z "$(ls -A "$HOME/.claude/skills")"
           test ! -e "$HOME/.claude/CLAUDE.md"
+          test ! -e "$HOME/.t3/userdata/providers/antigravity/test-profile/config/AGENTS.md"
