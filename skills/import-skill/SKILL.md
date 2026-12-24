@@ -83,7 +83,7 @@ Choose the matching import mode:
 | Situation | Mode |
 | :--- | :--- |
 | Clean single skill, permissive license, fits budget, no edits needed | **Verbatim vendor** via `scripts/vendor.py pin` |
-| Multi-skill pack, harness-locked prose, or needs guardrails tightened | **Adapted skill** — edit/consolidate into `skills/<name>/`, keep audited scripts in `scripts/` and bulk docs in `references/`, and record `source: owner/repo@<sha> (<license>)` |
+| Multi-skill pack, harness-locked prose, or needs guardrails tightened | **Adapted skill** — edit/consolidate into `skills/<name>/`, keep audited scripts in `scripts/` and bulk docs in `references/`, and record provenance in `UPSTREAM.md` + `LICENSE` |
 
 ## 4. Import in a worktree and verify
 
@@ -110,7 +110,11 @@ git -C "$REPO" worktree add "$WT" -b "import-<name>" origin/main
 
 - **For an adapted skill:** place files under `$WT/skills/<name>/` following
   `author-skill` conventions (flat `skills/<name>/SKILL.md`, `name` matches
-  directory, description ≤ 500 chars, attribution + upstream license preserved).
+  directory, description ≤ 500 chars). Record provenance in a human-only
+  `UPSTREAM.md` (upstream repo URL, audited commit SHA, license, and what was
+  kept/changed/dropped) plus a `LICENSE` file preserving upstream copyright
+  notices. **Do not link `UPSTREAM.md` from `SKILL.md`** so harnesses never
+  load provenance notes into agent context.
 
 Then finish and verify:
 
