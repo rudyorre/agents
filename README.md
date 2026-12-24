@@ -110,18 +110,23 @@ When you hit a budget, don't just raise it. First check whether the content
 should load conditionally instead: procedures belong in a skill, bulk material
 in `references/`.
 
-## Vendored rules
+## Vendored rules and skills
 
-There's no portable way to *import* rules. Antigravity (`@[label](path)`) and
-Claude Code (`@path`) support includes, but Codex doesn't, and `global.md` is
-shared by all of them. So third-party rulesets are **vendored**: copied into
-`global.md` between markers that pin the upstream commit, license, and a
-content hash.
+There's no portable way to *import* rules, and third-party skills should be
+audited and pinned to a specific commit rather than pulled blindly from a
+floating branch.
+
+- **Rules:** copied into `global.md` between markers that pin the upstream
+  commit, license, and content hash.
+- **Skills:** pinned into `skills/<name>/` with a `.vendor.json` manifest
+  recording repo, commit SHA, path, license, and per-file `sha256` hashes
+  (use [`import-skill`](skills/import-skill/SKILL.md) to audit before pinning).
 
 ```bash
-scripts/vendor.py list               # sources and pinned commits
-scripts/vendor.py update ponytail    # re-pin to upstream HEAD (or --ref <sha>), review the diff
-scripts/vendor.py check              # offline: vendored text wasn't hand-edited (validate.sh runs this)
+scripts/vendor.py list                                                     # pinned rules and skills
+scripts/vendor.py pin <name> --repo OWNER/REPO --path PATH --license MIT   # pin a vetted skill
+scripts/vendor.py update ponytail                                          # re-pin rule or skill, review diff
+scripts/vendor.py check                                                    # offline integrity check (validate.sh)
 ```
 
 Currently vendored: [ponytail](https://github.com/DietrichGebert/ponytail)'s
@@ -129,7 +134,7 @@ always-on ruleset (MIT), which pushes for the smallest complete change while
 never cutting validation, error handling, security, or accessibility. Its
 optional `/ponytail-*` skills are installed per harness rather than vendored
 (e.g. `agy plugin install https://github.com/DietrichGebert/ponytail`), which
-belongs in dotfiles. To add a source, add it to `SOURCES` in `vendor.py`.
+belongs in dotfiles. To add a rule source, add it to `SOURCES` in `vendor.py`.
 
 ## Adding a skill or rule
 
@@ -231,6 +236,7 @@ a **Token change** line where you explain the increase rather than hide it.
 | [`author-skill`](skills/author-skill/SKILL.md) | Create or update a skill or rule in this repo                    |
 | [`google-docs`](skills/google-docs/SKILL.md)   | Create and safely edit Google Drive/Docs (Markdown `.md` first)  |
 | [`google-tasks`](skills/google-tasks/SKILL.md) | Add tasks to Google Tasks, linked to the source conversation     |
+| [`import-skill`](skills/import-skill/SKILL.md) | Audit and vendor third-party skills pinned to a reviewed commit  |
 | [`name-project`](skills/name-project/SKILL.md) | Brainstorm and collision-check names for projects, repos, & CLIs |
 | [`research-product`](skills/research-product/SKILL.md) | Anti-hype buyer's research for gear, software, & big-ticket items |
 | [`sweep-threads`](skills/sweep-threads/SKILL.md) | Audit all active threads to capture tasks/notes and surface archive shortcuts |
