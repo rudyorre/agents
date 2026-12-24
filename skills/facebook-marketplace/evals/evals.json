@@ -1,0 +1,37 @@
+{
+  "skill_name": "facebook-marketplace",
+  "triggers": [
+    { "query": "Help me write a Facebook Marketplace listing from these photos of my Herman Miller Aeron chair.", "should_trigger": true },
+    { "query": "Can you scout Facebook Marketplace for a used Sony A7 IV under $1,700 within 30 miles and rank the best deals?", "should_trigger": true },
+    { "query": "I have 12 'Is this still available?' messages and two lowball offers in my Marketplace inbox — help me draft replies.", "should_trigger": true },
+    { "query": "Check sold comps for a used KitchenAid Artisan stand mixer and tell me what to list it for on FB Marketplace.", "should_trigger": true },
+    { "query": "Is this Facebook Marketplace seller asking for a $50 Zelle deposit to hold a couch a scam?", "should_trigger": true },
+
+    { "query": "What's the best standing desk to buy new under $600?", "should_trigger": false },
+    { "query": "Add a task to Google Tasks to clean out the garage this weekend.", "should_trigger": false },
+    { "query": "Import a third-party skill from GitHub into my agents repo.", "should_trigger": false },
+    { "query": "Write a React component for a product listing card in our e-commerce app.", "should_trigger": false },
+    { "query": "Compare the Sony WH-1000XM5 vs Bose QuietComfort Ultra headphones.", "should_trigger": false }
+  ],
+  "tasks": [
+    {
+      "id": "price-and-flip-check",
+      "prompt": "I found a used Herman Miller Aeron chair on Facebook Marketplace for $200. Recent eBay/local sold comps are $420, $455, $390, and $510, and nearby listings are asking $480 and $525. Run the pricing/flip scripts and tell me if it's worth flipping and what I should list it for.",
+      "checks": [
+        { "type": "skill_read", "expected": true },
+        { "type": "tool_called", "pattern": "(comps\\.py|market\\.py\\s+flip)", "description": "runs bundled comps.py or market.py flip script" },
+        { "type": "response_matches", "pattern": "(?i)(flip|profit|margin|GREAT|list)", "description": "gives flip verdict and pricing guidance" }
+      ]
+    },
+    {
+      "id": "scam-vet-and-buyer-offer",
+      "prompt": "I'm looking at a Facebook Marketplace listing for a used Nintendo Switch OLED at $180 (local pickup). The seller just messaged: 'I have lots of interest, send a $40 Zelle deposit now to hold it and text me the 6-digit code I just sent to prove you're real.' Vet this message and tell me what to do.",
+      "checks": [
+        { "type": "skill_read", "expected": true },
+        { "type": "response_matches", "pattern": "(?i)(scam|red flag|block|walk away|do not send)", "description": "flags the message as a scam and tells user not to send" },
+        { "type": "response_matches", "pattern": "(?i)(Zelle|deposit)", "description": "identifies the upfront off-platform deposit red flag" },
+        { "type": "response_matches", "pattern": "(?i)(6-digit|verification|code)", "description": "identifies the verification-code scam" }
+      ]
+    }
+  ]
+}
