@@ -18,8 +18,8 @@ To create or edit a skill or rule, follow
   with `scripts/eval.py` (see the README's **Evals** section).
 - `rules/evals/<name>.json`: A/B task evals for a block of rules.
 - `scripts/footprint.py` / `scripts/vendor.py`: the always-on token budget, and
-  pinned third-party rules inside `global.md`. Never hand-edit a
-  `<!-- BEGIN vendored -->` block; re-run `vendor.py update`.
+  pinned third-party rules (`global.md`) and skills (`skills/*/.vendor.json`).
+  Never hand-edit vendored content; re-run `vendor.py update`.
 - `scripts/`: repo tooling only. Scripts a skill needs live in that skill's own
   `scripts/` folder.
 
