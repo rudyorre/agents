@@ -14,11 +14,13 @@ sections are managed by `scripts/vendor.py`; don't edit them by hand.
   without asking.
 - Always open a PR for me to review, and say whether it's LGTM or needs more
   iteration. Don't merge it yourself.
-- Prefix any PR/issue description or comment you write with `[Agent]`.
+- Prefix any PR/issue description or comment you write with `[Agent] ` inline
+  (no newline after it).
 - Never commit secrets, tokens, or credentials.
 
 ## Working style
 
+- Write the shortest complete reply: answer directly, cut filler and repetition.
 - Follow the existing conventions of the codebase over personal preferences.
 - If my intent is unclear, ask instead of guessing.
 - Verify changes before calling them done: run the tests, linters, or the code
