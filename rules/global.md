@@ -14,7 +14,8 @@ sections are managed by `scripts/vendor.py`; don't edit them by hand.
   without asking.
 - Always open a PR for me to review, and say whether it's LGTM or needs more
   iteration. Don't merge it yourself.
-- Prefix any PR/issue description or comment you write with `[Agent]`.
+- Prefix any PR/issue description or comment you write with `[Agent] ` inline
+  (no newline after it).
 - Never commit secrets, tokens, or credentials.
 
 ## Working style
