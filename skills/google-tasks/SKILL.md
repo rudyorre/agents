@@ -37,28 +37,47 @@ that created it.
 
 ## Source line (conversation link)
 
-Make the last line of the notes:
+Make the last line of the notes a `source:` pointer back to this conversation.
+Prefer a clickable harness-specific `https://` URL when available, and fall
+back to `<harness>/<session-id>`:
 
-```text
-source: <harness>/<session-id>
-```
+1. **Harness-specific link (preferred):**
+   - **T3 Code** (check first — T3 wraps Antigravity, Claude Code, Codex, etc.;
+     active when `$T3CODE_THREAD_ID` is set or T3 Code MCP tools are present):
+     ```text
+     source: https://app.t3.codes/threads/<environment-id>/<thread-id>
+     ```
+     Read `<thread-id>` from `$T3CODE_THREAD_ID` and `<environment-id>` from
+     `${T3CODE_HOME:-$HOME/.t3}/userdata/environment-id` (trimmed) — or via T3
+     Code MCP `t3_environment_read` (`environmentId`) and `t3_thread_list` /
+     `t3_thread_configure` (`currentThreadId` / `threadId`). Percent-encode
+     either ID if it contains non-URL-safe characters (e.g. `:`).
+   - **Claude Code remote/web** (when `$CLAUDE_CODE_REMOTE_SESSION_ID` is set or
+     a `claude.ai/code` URL is in context):
+     ```text
+     source: https://claude.ai/code/${CLAUDE_CODE_REMOTE_SESSION_ID/#cse_/session_}
+     ```
+   - **Other harnesses** (e.g. Codex Cloud `https://chatgpt.com/codex/tasks/<id>`):
+     use the direct `https://` conversation URL if your context or environment
+     provides one.
+   - Don't use internal non-web schemes like `conversation://` or `t3-thread://`
+     in Google Tasks — they aren't clickable outside the harness.
 
-Example: `source: antigravity/8f29889f-e47e-476d-a4f6-8fa3262c22c5`.
+2. **Conversation ID fallback** (when no clickable link exists — e.g. standalone
+   Antigravity, local Claude Code CLI, or local Codex CLI):
+   ```text
+   source: <harness>/<session-id>
+   ```
+   Example: `source: antigravity/8f29889f-e47e-476d-a4f6-8fa3262c22c5`.
+   `<harness>` is `antigravity`, `claude-code`, or `codex`, and `<session-id>`
+   is the `session_id` that [hearsay](https://github.com/rudyorre/hearsay)
+   indexes (`hearsay show <session-id>` / `get_conversation(session_id)`). Get
+   it from your context or environment (Antigravity puts the conversation ID in
+   its system prompt and `$ANTIGRAVITY_CONVERSATION_ID`), or via hearsay
+   `list_recent_conversations` filtered to your harness and workspace (confirm
+   the title matches).
 
-`<harness>` is `antigravity`, `claude-code`, or `codex`. `<session-id>` is the
-harness's own conversation ID, which is also the `session_id` that
-[hearsay](https://github.com/rudyorre/hearsay) indexes. So `hearsay show
-<session-id>` or `get_conversation(session_id)` can reopen the thread later.
-
-To get the ID:
-
-1. Use it if your context already gives it to you (Antigravity puts the
-   conversation ID in its system prompt).
-2. Otherwise, if hearsay is available, run `list_recent_conversations` (or
-   `hearsay list`) filtered to your harness and the current workspace. Take the
-   session that was updated most recently, and check that its title matches
-   this conversation.
-3. If neither works, leave out the source line. Never guess an ID.
+3. **If neither works:** leave out the `source:` line. Never guess a URL or ID.
 
 ## Commands
 
@@ -71,9 +90,15 @@ non-interactive shells, check `~/.local/bin/gws` if `gws` isn't on `$PATH`.
 # Resolve the "Inbox" list ID (fall back to @default if missing)
 gws tasks tasklists list
 
+# Resolve T3 Code thread link when inside T3 Code (else fall back to <harness>/<id>)
+if [ -n "${T3CODE_THREAD_ID:-}" ]; then
+  env_id=$(tr -d '[:space:]' < "${T3CODE_HOME:-$HOME/.t3}/userdata/environment-id" 2>/dev/null || true)
+  [ -n "$env_id" ] && echo "https://app.t3.codes/threads/$env_id/$T3CODE_THREAD_ID"
+fi
+
 # Add
 gws tasks tasks insert --params '{"tasklist":"<list-id>"}' \
-  --json '{"title":"…","notes":"…\nsource: antigravity/<id>"}'
+  --json '{"title":"…","notes":"…\nsource: <url-or-harness/id>"}'
 
 # List open tasks
 gws tasks tasks list --params '{"tasklist":"<list-id>","showCompleted":false}'

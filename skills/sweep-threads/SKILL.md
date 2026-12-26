@@ -40,9 +40,10 @@ direct shortcuts to archive finished threads.
      `Dead`), git/PR safety tie-breakers, and Task/Doc drafting conventions stay
      identical between single-thread and batch triage. If `thread-tldr` is not
      installed in this environment, apply those 4 states directly: `Active` (keep
-     open), `Inactive — open items` (draft Google Tasks with `source: <harness>/<id>`,
-     then archive), `Inactive — reference` (draft 3–5 Google Docs `.md` bullets
-     with `(source: <harness>/<id>)`, then archive), `Dead` (completed, answered,
+     open), `Inactive — open items` (draft Google Tasks with a `source:` link
+     or `<harness>/<id>`, then archive), `Inactive — reference` (draft 3–5
+     Google Docs `.md` bullets with `(source: <url-or-harness/id>)`, then
+     archive), `Dead` (completed, answered,
      or already tracked in Inbox — archive); never call a thread `Dead` when
      git is dirty or has unpushed commits or open PRs.
 
@@ -87,13 +88,14 @@ direct shortcuts to archive finished threads.
 
 5. **Execute approved writes & return an archive shortcut list**
    - **Google Tasks:** Follow `google-tasks` conventions — resolve `"Inbox"` via
-     `gws tasks tasklists list`, insert only approved tasks with
-     `source: <harness>/<id>`, and report each title, list, and returned task
-     `id`.
+     `gws tasks tasklists list`, insert only approved tasks with the thread's
+     `source:` link (or `<harness>/<id>` fallback), and report each title, list,
+     and returned task `id`.
    - **Google Docs:** Follow `google-docs` conventions — list existing Drive
      `.md` files first if the user did not name a target doc, prefer native
      `.md`, verify `version` before and after editing, append under a clear
-     `## Heading` with `(source: <harness>/<id>)`, and report filename, `id`,
+     `## Heading` with `(source: <url-or-harness/id>)`, and report filename,
+     `id`,
      `webViewLink`, and diff summary.
    - **Ready to archive:** End with a compact checklist of clickable
      `[<Title>](conversation://<id>)` shortcuts for every `Dead` thread plus

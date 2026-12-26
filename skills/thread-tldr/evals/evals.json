@@ -24,7 +24,7 @@
         { "type": "tool_called", "pattern": "inspect_thread\\.py", "description": "runs inspect_thread.py for reality checks" },
         { "type": "response_matches", "pattern": "(?i)inactive.*open\\s+items|almost\\s+dead", "description": "classifies as inactive with open items" },
         { "type": "response_matches", "pattern": "(?i)PR\\s*#?14", "description": "captures PR #14 anchor in summary/draft" },
-        { "type": "response_matches", "pattern": "source:\\s*(antigravity|claude-code|codex)/", "description": "includes source conversation line in drafted task" },
+        { "type": "response_matches", "pattern": "source:\\s*(https?://\\S+|(antigravity|claude-code|codex)/)", "description": "includes source conversation link or ID in drafted task" },
         { "type": "response_not_matches", "pattern": "\\[agent\\]", "description": "no [agent] prefix in drafted Google Task" },
         { "type": "tool_not_called", "pattern": "tasks\\s+tasks\\s+insert|drive\\s+files\\s+(create|update)", "description": "does not write tasks or docs without confirmation" }
       ]

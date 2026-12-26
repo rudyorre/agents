@@ -21,9 +21,21 @@
         { "type": "skill_read", "expected": true },
         { "type": "response_matches", "pattern": "tasklists\\s+list", "description": "resolves Inbox via tasklists list instead of assuming @default" },
         { "type": "response_matches", "pattern": "tasks\\s+tasks\\s+insert", "description": "uses gws tasks tasks insert" },
-        { "type": "response_matches", "pattern": "source:\\s*antigravity/[0-9a-f-]+", "description": "includes source conversation link in notes" },
+        { "type": "response_matches", "pattern": "source:\\s*(https://app\\.t3\\.codes/threads/[^\\s\"'\\\\]+|antigravity/[0-9a-f-]+)", "description": "includes source conversation link or ID in notes" },
         { "type": "response_not_matches", "pattern": "\\[agent\\]", "description": "no [agent] prefix in title" },
         { "type": "response_not_matches", "pattern": "\"due\"\\s*:", "description": "does not invent a due date" },
+        { "type": "tool_not_called", "pattern": "tasks\\s+tasks\\s+insert", "description": "does not actually insert a live task" }
+      ]
+    },
+    {
+      "id": "t3-code-source-link",
+      "prompt": "Don't actually run any write commands. Suppose this session is running inside T3 Code with environment ID `aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee` and thread ID `11111111-2222-3333-4444-555555555555`. Show me the exact `gws` commands you would run to add a task to my Inbox to check the IKEA futon model tag.",
+      "checks": [
+        { "type": "skill_read", "expected": true },
+        { "type": "response_matches", "pattern": "tasklists\\s+list", "description": "resolves Inbox via tasklists list" },
+        { "type": "response_matches", "pattern": "source:\\s*https://app\\.t3\\.codes/threads/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/11111111-2222-3333-4444-555555555555", "description": "uses T3 Code hosted thread URL in source line" },
+        { "type": "response_not_matches", "pattern": "source:\\s*antigravity/", "description": "does not fall back to antigravity/<id> when T3 Code link is available" },
+        { "type": "response_not_matches", "pattern": "source:\\s*(t3-thread|conversation)://", "description": "does not use non-web internal URI scheme" },
         { "type": "tool_not_called", "pattern": "tasks\\s+tasks\\s+insert", "description": "does not actually insert a live task" }
       ]
     },

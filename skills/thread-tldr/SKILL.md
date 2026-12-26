@@ -75,16 +75,19 @@ or archive it.
      any).
    - **TL;DR (2–3 bullets):** original goal, what got done, where it stopped.
    - **Reality check:** git/PR status, any existing Google Tasks Inbox item
-     matching `source: <harness>/<id>`, and any open handoff (or `Clean / none`).
+     matching this thread's `source:` link/ID, and any open handoff (or
+     `Clean / none`).
    - **Verdict:** one of the 4 states above + a one-line reason.
    - **Drafted next step (only when applicable):**
      - `Inactive — open items`: draft exact Google Task(s) matching the
        `google-tasks` skill — short imperative title, no `[agent]` prefix, 1–2
-       line notes with repo/branch/PR anchors ending in
-       `source: <harness>/<id>`, and no invented due date.
+       line notes with repo/branch/PR anchors ending in `source:` (clickable
+       harness link if available, e.g.
+       `https://app.t3.codes/threads/<env-id>/<thread-id>`, falling back to
+       `<harness>/<id>`), and no invented due date.
      - `Inactive — reference`: draft 3–5 concise takeaway bullets tagged
-       `(source: <harness>/<id>)` and propose a target Drive `.md` doc (matching
-       the `google-docs` skill).
+       `(source: <url-or-harness/id>)` and propose a target Drive `.md` doc
+       (matching the `google-docs` skill).
    - Ask the user what to run (save tasks, distill to a doc, or leave as-is).
 
 4. **Execute only what the user approves**
