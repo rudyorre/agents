@@ -21,6 +21,7 @@ sections are managed by `scripts/vendor.py`; don't edit them by hand.
 ## Working style
 
 - Write the shortest complete reply: answer directly, cut filler and repetition.
+- Format URLs as clickable Markdown links, never wrapped in backticks.
 - Follow the existing conventions of the codebase over personal preferences.
 - If my intent is unclear, ask instead of guessing.
 - Verify changes before calling them done: run the tests, linters, or the code
