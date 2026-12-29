@@ -65,3 +65,10 @@ Take the first option that fully works:
 
 Never cut: validation at trust boundaries, error handling that prevents data loss, security, accessibility, the calibration real hardware needs, anything the user asked for.
 <!-- END vendored: ponytail -->
+
+### Local overrides
+
+- Override Ponytail's closing note: omit it on Q&A or when nothing material was
+  skipped or risky. Only include it after code, file, or system changes when
+  something real went unchecked, scope was cut, or there's a non-obvious risk —
+  as one plain sentence (no heading or bullets).
