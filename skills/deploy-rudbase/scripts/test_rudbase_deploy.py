@@ -95,6 +95,9 @@ class FakeCloudflare:
     def delete_access_app(self, account_id: str, hostname: str) -> bool:
         return self.apps.pop(hostname, None) is not None
 
+    def list_zone_records(self, zone_id: str):
+        return list(self.dns.values())
+
 
 class RudbaseDeployTests(unittest.TestCase):
     def test_normalize_hostname_accepts_subdomains_and_blocks_apex(self) -> None:
@@ -191,6 +194,99 @@ class RudbaseDeployTests(unittest.TestCase):
             unit = (s_dir / rd.TUNNEL_SERVICE_NAME).read_text(encoding="utf-8")
             self.assertIn(f"EnvironmentFile={t_env}", unit)
             self.assertNotIn("secret-tunnel-token", unit)
+
+    def test_sync_manifest_merges_dns_preserves_curated_and_prunes_stale(self) -> None:
+        fake = FakeCloudflare("tok")
+        fake.dns.update(
+            {
+                "rudbase.com": {"id": "a1", "type": "A", "name": "rudbase.com", "content": "185.199.108.153"},
+                "www.rudbase.com": {"id": "w1", "type": "CNAME", "name": "www.rudbase.com", "content": "rudyorre.github.io"},
+                "_vercel.rudbase.com": {"id": "v1", "type": "CNAME", "name": "_vercel.rudbase.com", "content": "vc.vercel.com"},
+                "vault.rudbase.com": {
+                    "id": "t1",
+                    "type": "CNAME",
+                    "name": "vault.rudbase.com",
+                    "content": "tun-123.cfargotunnel.com",
+                },
+                "viz.rudbase.com": {
+                    "id": "z1",
+                    "type": "CNAME",
+                    "name": "viz.rudbase.com",
+                    "content": "abc.vercel-dns-017.com",
+                },
+            }
+        )
+        fake.apps["vault.rudbase.com"] = {"id": "app-vault", "domain": "vault.rudbase.com", "aud": "aud-1"}
+        settings = {
+            "CF_API_TOKEN": "tok",
+            "CF_ZONE_NAME": "rudbase.com",
+            "CF_TUNNEL_NAME": "devbox",
+            "CF_DEFAULT_EMAIL": "owner@example.com",
+            "CF_ACCOUNT_ID": "",
+            "CF_ZONE_ID": "",
+        }
+        initial = {
+            "operator": {"url": "https://rudyorre.com", "domain": "rudyorre.com"},
+            "sites": [
+                {
+                    "name": "ProtoPeek",
+                    "url": "https://protopeek.rudbase.com",
+                    "desc": "Custom desc",
+                    "repo": "https://github.com/rudyorre/protopeek",
+                    "provider": "vercel",
+                },
+                {
+                    "name": "TensorFaux",
+                    "url": "https://rudyorre.github.io/TensorFaux/",
+                    "desc": "External trunk",
+                    "provider": "gh-pages",
+                },
+                {
+                    "name": "Data Visualizer",
+                    "url": "https://viz.rudbase.com",
+                    "desc": "Was standby",
+                    "fixedStatus": "standby",
+                    "fixedNote": "in dev",
+                    "provider": "vercel",
+                },
+                {
+                    "name": "API Playground",
+                    "url": "https://play.rudbase.com",
+                    "desc": "Still standby",
+                    "fixedStatus": "standby",
+                    "fixedNote": "in dev",
+                    "provider": "vercel",
+                },
+                {
+                    "name": "Stale App",
+                    "url": "https://old.rudbase.com",
+                    "desc": "Removed DNS",
+                    "provider": "devbox",
+                },
+            ],
+        }
+        with tempfile.TemporaryDirectory() as td:
+            mpath = Path(td) / "sites.json"
+            mpath.write_text(rd.json.dumps(initial), encoding="utf-8")
+            res = rd.cmd_sync_manifest(
+                settings,
+                manifest_path=mpath,
+                host_override={"hostname": "vault", "name": "Offsidian", "desc": "Obsidian web editor"},
+                client_factory=lambda _: fake,
+            )
+            self.assertEqual(res["added"], ["vault.rudbase.com"])
+            self.assertEqual(res["removed"], ["old.rudbase.com"])
+            self.assertIn("viz.rudbase.com", res["updated"])
+            written = rd.json.loads(mpath.read_text(encoding="utf-8"))
+            by_url = {s["url"]: s for s in written["sites"]}
+            self.assertIn("https://rudyorre.github.io/TensorFaux/", by_url)
+            self.assertIn("https://play.rudbase.com", by_url)
+            self.assertNotIn("https://old.rudbase.com", by_url)
+            self.assertNotIn("fixedStatus", by_url["https://viz.rudbase.com"])
+            self.assertEqual(by_url["https://protopeek.rudbase.com"]["desc"], "Custom desc")
+            self.assertEqual(by_url["https://vault.rudbase.com"]["name"], "Offsidian")
+            self.assertEqual(by_url["https://vault.rudbase.com"]["provider"], "devbox")
+            self.assertTrue(by_url["https://vault.rudbase.com"]["private"])
 
 
 if __name__ == "__main__":
