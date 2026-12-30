@@ -75,7 +75,22 @@ If the app itself supports Cloudflare Access JWT verification (e.g.,
 the app to `127.0.0.1:<port>` (removing any Tailnet-only no-auth flag), and
 restart its systemd user unit.
 
-### 4. Inspect or remove routes
+### 4. Sync the `rudbase.com` switchboard manifest
+
+After `deploy` or `undeploy`, update `sites.json` in `rudyorre/rudbase` (on a
+branch + PR) so the switchboard directory reflects live DNS & Access state
+while preserving curated descriptions and non-`rudbase.com` entries:
+
+```bash
+python3 "$SKILL_DIR/scripts/rudbase_deploy.py" sync-manifest \
+  --manifest ~/rudbase/sites.json \
+  --host <sub> --name "<App Name>" --desc "<One-line description>"
+```
+
+Pass `--hide-private` if the user wants newly discovered Access-gated routes
+marked `"hidden": true`.
+
+### 5. Inspect or remove routes
 
 ```bash
 python3 "$SKILL_DIR/scripts/rudbase_deploy.py" list
@@ -83,6 +98,13 @@ python3 "$SKILL_DIR/scripts/rudbase_deploy.py" undeploy <sub-or-fqdn>
 ```
 
 Confirm with the user before running `undeploy`.
+
+### Naming tip (Google Safe Browsing)
+
+Avoid naming new Access-gated subdomains `vault.*` / `login.*` if you want to
+avoid Google Safe Browsing false-positive phishing warnings on brand-new
+login-redirecting subdomains (prefer app names like `offsidian.rudbase.com`, or
+verify `rudbase.com` in Google Search Console to clear false positives).
 
 ## Verify
 

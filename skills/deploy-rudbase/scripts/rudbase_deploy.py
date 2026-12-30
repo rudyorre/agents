@@ -294,6 +294,9 @@ class CloudflareClient:
                 deleted = True
         return deleted
 
+    def list_zone_records(self, zone_id: str) -> list[dict[str, Any]]:
+        return list(self.request("GET", f"/zones/{zone_id}/dns_records", params={"per_page": "500"}) or [])
+
     def get_access_team_domain(self, account_id: str) -> str:
         org = self.request("GET", f"/accounts/{account_id}/access/organizations") or {}
         return str(org.get("auth_domain", ""))
@@ -701,6 +704,182 @@ def cmd_undeploy(
     }
 
 
+def infer_provider(record_type: str, content: str) -> str:
+    val = content.strip().rstrip(".").lower()
+    if record_type == "CNAME" and val.endswith(".cfargotunnel.com"):
+        return "devbox"
+    if "vercel-dns" in val or val in ("76.76.21.21", "216.198.79.1", "64.29.17.1"):
+        return "vercel"
+    if val.endswith(".github.io") or val.startswith("185.199."):
+        return "gh-pages"
+    return "dns"
+
+
+def _url_hostname(url: str) -> str:
+    try:
+        return (urllib.parse.urlparse(url).hostname or "").lower()
+    except Exception:
+        return ""
+
+
+def merge_manifest(
+    existing: dict[str, Any],
+    zone: str,
+    dns_records: list[dict[str, Any]],
+    access_domains: set[str],
+    hide_private: bool = False,
+    prune: bool = True,
+    host_override: dict[str, Any] | None = None,
+) -> tuple[dict[str, Any], dict[str, list[str]]]:
+    """Merge live *.<zone> DNS records & Access state into a rudbase sites.json manifest."""
+    clean_zone = zone.strip().lower().rstrip(".")
+    suffix = "." + clean_zone
+
+    live_by_host: dict[str, dict[str, Any]] = {}
+    for rec in dns_records:
+        rtype = str(rec.get("type", "")).upper()
+        if rtype not in ("A", "AAAA", "CNAME"):
+            continue
+        name = str(rec.get("name", "")).strip().lower().rstrip(".")
+        if not name.endswith(suffix) or name == clean_zone:
+            continue
+        sub = name[: -len(suffix)]
+        if not sub or sub == "www" or any(lbl.startswith("_") for lbl in sub.split(".")):
+            continue
+        provider = infer_provider(rtype, str(rec.get("content", "")))
+        # Prefer CNAME / specific provider over generic dns if multiple records exist for one host.
+        if name not in live_by_host or live_by_host[name]["provider"] == "dns":
+            live_by_host[name] = {
+                "hostname": name,
+                "sub": sub,
+                "provider": provider,
+                "private": name in access_domains,
+            }
+
+    override_host = ""
+    if host_override and host_override.get("hostname"):
+        override_host = normalize_hostname(str(host_override["hostname"]), clean_zone)
+
+    summary: dict[str, list[str]] = {"added": [], "updated": [], "removed": []}
+    seen_hosts: set[str] = set()
+    merged_sites: list[dict[str, Any]] = []
+
+    for entry in existing.get("sites") or []:
+        if not isinstance(entry, dict):
+            continue
+        item = dict(entry)
+        host = _url_hostname(str(item.get("url", "")))
+        if not host.endswith(suffix):
+            merged_sites.append(item)
+            continue
+
+        live = live_by_host.get(host)
+        if not live:
+            if item.get("fixedStatus") == "standby" or not prune:
+                merged_sites.append(item)
+            else:
+                summary["removed"].append(host)
+            continue
+
+        seen_hosts.add(host)
+        changed = False
+        if item.get("fixedStatus") == "standby":
+            item.pop("fixedStatus", None)
+            item.pop("fixedNote", None)
+            changed = True
+        if item.get("provider") != live["provider"]:
+            item["provider"] = live["provider"]
+            changed = True
+        if live["private"]:
+            if not item.get("private"):
+                item["private"] = True
+                changed = True
+        elif "private" in item:
+            item.pop("private", None)
+            changed = True
+
+        if host == override_host and host_override:
+            for field in ("name", "desc", "repo"):
+                if host_override.get(field) is not None:
+                    item[field] = host_override[field]
+                    changed = True
+
+        if changed:
+            summary["updated"].append(host)
+        merged_sites.append(item)
+
+    for host in sorted(live_by_host):
+        if host in seen_hosts:
+            continue
+        live = live_by_host[host]
+        new_item: dict[str, Any] = {
+            "name": live["sub"].replace("-", " ").title(),
+            "url": f"https://{host}",
+            "desc": "",
+            "provider": live["provider"],
+        }
+        if live["private"]:
+            new_item["private"] = True
+            if hide_private:
+                new_item["hidden"] = True
+        if host == override_host and host_override:
+            for field in ("name", "desc", "repo"):
+                if host_override.get(field) is not None:
+                    new_item[field] = host_override[field]
+        merged_sites.append(new_item)
+        summary["added"].append(host)
+
+    result = dict(existing)
+    result.setdefault("operator", {"url": "https://rudyorre.com", "domain": "rudyorre.com"})
+    result["sites"] = merged_sites
+    return result, summary
+
+
+def cmd_sync_manifest(
+    settings: dict[str, str],
+    manifest_path: Path,
+    hide_private: bool = False,
+    prune: bool = True,
+    dry_run: bool = False,
+    host_override: dict[str, Any] | None = None,
+    client_factory=CloudflareClient,
+) -> dict[str, Any]:
+    if manifest_path.is_file():
+        existing = json.loads(manifest_path.read_text(encoding="utf-8"))
+    else:
+        existing = {"operator": {"url": "https://rudyorre.com", "domain": "rudyorre.com"}, "sites": []}
+
+    cf = client_factory(settings["CF_API_TOKEN"])
+    zone = settings["CF_ZONE_NAME"]
+    account_id, zone_id, _status = cf.resolve_zone_and_account(
+        zone, settings["CF_ACCOUNT_ID"], settings["CF_ZONE_ID"]
+    )
+    records = cf.list_zone_records(zone_id)
+    access_domains = {
+        str(a.get("domain", "")).strip().lower()
+        for a in cf.list_access_apps(account_id)
+        if a.get("domain")
+    }
+    merged, summary = merge_manifest(
+        existing,
+        zone=zone,
+        dns_records=records,
+        access_domains=access_domains,
+        hide_private=hide_private,
+        prune=prune,
+        host_override=host_override,
+    )
+    if not dry_run:
+        manifest_path.parent.mkdir(parents=True, exist_ok=True)
+        manifest_path.write_text(json.dumps(merged, indent=2) + "\n", encoding="utf-8")
+    return {
+        "manifest": str(manifest_path),
+        "dry_run": dry_run,
+        "site_count": len(merged["sites"]),
+        **summary,
+    }
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Deploy local services to *.rudbase.com via Cloudflare Tunnel + Access.")
     parser.add_argument("--env-file", type=Path, default=DEFAULT_ENV_FILE, help="Path to cf-deploy env file")
@@ -726,6 +905,21 @@ def build_parser() -> argparse.ArgumentParser:
     p_undep = sub.add_parser("undeploy", help="Remove a tunnel route, CNAME, and Access app")
     p_undep.add_argument("subdomain", help="Subdomain label or FQDN to remove")
     p_undep.add_argument("--dry-run", action="store_true", help="Preview without deleting")
+
+    p_sync = sub.add_parser("sync-manifest", help="Sync live *.rudbase.com DNS & Access routes into rudbase/sites.json")
+    p_sync.add_argument(
+        "--manifest",
+        type=Path,
+        default=Path.home() / "rudbase" / "sites.json",
+        help="Path to rudbase sites.json (default: ~/rudbase/sites.json)",
+    )
+    p_sync.add_argument("--hide-private", action="store_true", help="Mark newly discovered Access-gated sites hidden: true")
+    p_sync.add_argument("--no-prune", action="store_true", help="Keep *.rudbase.com entries whose DNS record was deleted")
+    p_sync.add_argument("--host", help="Optional subdomain to apply --name/--desc/--repo metadata to")
+    p_sync.add_argument("--name", help="Display name for --host")
+    p_sync.add_argument("--desc", help="Short description for --host")
+    p_sync.add_argument("--repo", help="GitHub repo URL for --host")
+    p_sync.add_argument("--dry-run", action="store_true", help="Preview changes without writing manifest")
 
     return parser
 
@@ -759,6 +953,18 @@ def main(argv: list[str] | None = None) -> int:
             )
         elif args.command == "undeploy":
             result = cmd_undeploy(settings, subdomain=args.subdomain, dry_run=args.dry_run)
+        elif args.command == "sync-manifest":
+            override = None
+            if args.host:
+                override = {"hostname": args.host, "name": args.name, "desc": args.desc, "repo": args.repo}
+            result = cmd_sync_manifest(
+                settings,
+                manifest_path=args.manifest,
+                hide_private=args.hide_private,
+                prune=not args.no_prune,
+                dry_run=args.dry_run,
+                host_override=override,
+            )
         else:
             parser.error(f"unknown command {args.command}")
             return 2

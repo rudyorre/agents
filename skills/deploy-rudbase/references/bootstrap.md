@@ -9,11 +9,16 @@ Cloudflare's dashboard again to add or remove `*.rudbase.com` subdomains.
 
 1. Sign in to https://dash.cloudflare.com -> **Add a domain** -> `rudbase.com`
    -> select the **Free** plan.
-2. Review the auto-imported DNS records:
-   - Keep the apex `rudbase.com` GitHub Pages `A` records
-     (`185.199.108.153`–`185.199.111.153`) and any existing GitHub Pages
-     `CNAME` subdomains (`*.github.io`) set to **DNS only (gray cloud)** so
-     GitHub Pages TLS keeps working untouched.
+2. **Copy every existing DNS record before changing nameservers:**
+   - Open Namecheap -> `rudbase.com` -> **Manage -> Advanced DNS** first, because
+     Cloudflare's automatic scanner misses custom subdomains (Vercel, GitHub
+     Pages, `_vercel` TXT records).
+   - Add every missing `A`, `CNAME`, `TXT`, and `MX` record in Cloudflare.
+   - Keep **all** external hosts — apex GitHub Pages `A` records
+     (`185.199.108.153`–`185.199.111.153`), `*.github.io` CNAMEs, and Vercel
+     CNAMEs (`*.vercel-dns*.com`) — set to **DNS only (gray cloud)** so their
+     own edge TLS/DDoS and Let's Encrypt renewals work cleanly. (Only new
+     `devbox` Cloudflare Tunnel records get orange-cloud proxied.)
 3. Copy the two Cloudflare nameservers (e.g. `*.ns.cloudflare.com`).
 4. In Namecheap -> **Domain List** -> `rudbase.com` -> **Manage** ->
    **Nameservers** -> switch **Namecheap BasicDNS** to **Custom DNS** and paste
@@ -26,14 +31,17 @@ Cloudflare's dashboard again to add or remove `*.rudbase.com` subdomains.
 ## Step 2 — Enable Google Sign-In in Cloudflare Zero Trust (Free tier, <= 50 users)
 
 1. Open https://one.dash.cloudflare.com -> complete initial Zero Trust Free
-   plan onboarding (pick a team name like `rudbase`, giving team domain
-   `<team>.cloudflareaccess.com`; $0/mo, no charge for <= 50 users).
-2. Go to **Settings -> Authentication -> Login methods -> Add new -> Google**.
-   - Cloudflare's built-in **Google** OAuth setup prompts for a Google Cloud
-     OAuth Client ID & Secret (follow the short inline guide shown right next
-     to the form: authorized redirect URI is
-     `https://<team>.cloudflareaccess.com/cdn-cgi/access/callback`).
-   - Save and click **Test** to confirm Google Sign-In succeeds.
+   plan onboarding ($0/mo, hard-capped at 50 users). Under **Settings -> Team
+   domain**, rename the random team domain to something clean (e.g.
+   `rudbase.cloudflareaccess.com`) **before** setting up Google OAuth.
+2. Go to **Integrations -> Identity providers -> Add new identity provider ->
+   Google** (pick plain **Google** for personal `@gmail.com` accounts, not
+   **Google Workspace**).
+   - Create a Web Application OAuth Client ID in Google Cloud Console with
+     authorized redirect URI
+     `https://<team>.cloudflareaccess.com/cdn-cgi/access/callback` (add your
+     email under Test users if the consent screen is in Testing mode).
+   - Paste Client ID + Secret into Cloudflare, click **Save** and **Test**.
 
 *(Only needs to be configured once across your whole account — every future
 `*.rudbase.com` app reuses this single Google IdP automatically.)*
@@ -44,12 +52,14 @@ Cloudflare's dashboard again to add or remove `*.rudbase.com` subdomains.
 
 1. Open https://dash.cloudflare.com/profile/api-tokens -> **Create Token** ->
    **Create Custom Token**.
-2. Name it `devbox-rudbase-deploy` and grant these exact minimum permissions:
-   - **Account** -> **Cloudflare Tunnel** -> **Edit**
-   - **Account** -> **Access: Apps and Policies** -> **Edit**
+2. Name it `devbox-rudbase-deploy` and grant these exact minimum permissions
+   (in Cloudflare's UI where Read and Write are separate checkboxes, check both
+   Read and Write for Edit permissions, and delete any unused User policy card):
+   - **Account** -> **Cloudflare Tunnel** -> **Read & Write**
+   - **Account** -> **Access: Apps and Policies** -> **Read & Write**
    - **Account** -> **Access: Organizations, Identity Providers, and Groups** -> **Read**
    - **Zone** -> **Zone** -> **Read**
-   - **Zone** -> **DNS** -> **Edit**
+   - **Zone** -> **DNS** -> **Read & Write**
 3. Under **Zone Resources**, scope to: **Include -> Specific zone -> `rudbase.com`**.
 4. Create token and save it locally with `0600` permissions (never commit it):
 
