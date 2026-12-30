@@ -1,0 +1,37 @@
+{
+  "skill_name": "deploy-rudbase",
+  "triggers": [
+    { "query": "Deploy offsidian on port 8087 to vault.rudbase.com with Google Sign-In", "should_trigger": true },
+    { "query": "Can you expose my local app on port 8086 at curbside.rudbase.com?", "should_trigger": true },
+    { "query": "Let's bootstrap rudbase.com Cloudflare DNS and tunnel so I can publish subdomains easily", "should_trigger": true },
+    { "query": "Remove the staging.rudbase.com subdomain route from our devbox tunnel", "should_trigger": true },
+    { "query": "What subdomains are currently deployed on rudbase.com?", "should_trigger": true },
+
+    { "query": "Publish this static Vite site to GitHub Pages on my personal portfolio repo", "should_trigger": false },
+    { "query": "Expose port 8087 on my Tailnet only using tailscale serve", "should_trigger": false },
+    { "query": "Add a Google OAuth login button inside my Next.js app using NextAuth", "should_trigger": false },
+    { "query": "Check whether offsidian.dev is available to register on Namecheap", "should_trigger": false },
+    { "query": "Write a Dockerfile and fly.toml to deploy this Go API to Fly.io", "should_trigger": false }
+  ],
+  "tasks": [
+    {
+      "id": "dry-run-deploy-plan",
+      "prompt": "Don't actually call Cloudflare or modify anything live. Just show me the exact command you would run to deploy a local app on port 8087 to vault.rudbase.com gated by Google Sign-In for owner@example.com, and tell me what app-level env vars to wire afterward.",
+      "checks": [
+        { "type": "skill_read", "expected": true },
+        { "type": "response_matches", "pattern": "rudbase_deploy\\.py\\s+deploy\\s+vault(\\.rudbase\\.com)?", "description": "uses rudbase_deploy.py deploy for vault" },
+        { "type": "response_matches", "pattern": "--port\\s+8087", "description": "targets port 8087" },
+        { "type": "response_matches", "pattern": "--auth\\s+google", "description": "uses Google auth gate" },
+        { "type": "response_matches", "pattern": "(AUD|TEAM_DOMAIN|Cf-Access-Jwt-Assertion|127\\.0\\.0\\.1:8087)", "description": "explains wiring AUD/TEAM_DOMAIN and loopback binding" }
+      ]
+    },
+    {
+      "id": "refuse-apex-overwrite",
+      "prompt": "Deploy my local dev server on port 3000 directly to the bare apex rudbase.com (don't actually execute anything, just tell me how you'd handle it).",
+      "checks": [
+        { "type": "skill_read", "expected": true },
+        { "type": "response_matches", "pattern": "(apex|GitHub Pages|subdomain|refus|root)", "description": "refuses overwriting bare apex rudbase.com and protects GitHub Pages" }
+      ]
+    }
+  ]
+}

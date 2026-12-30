@@ -234,6 +234,7 @@ a **Token change** line where you explain the increase rather than hide it.
 | Skill                                          | Description                                                      |
 | :--------------------------------------------- | :--------------------------------------------------------------- |
 | [`author-skill`](skills/author-skill/SKILL.md) | Create or update a skill or rule in this repo                    |
+| [`deploy-rudbase`](skills/deploy-rudbase/SKILL.md) | Publish local devbox services to `*.rudbase.com` via Cloudflare Tunnel & Access |
 | [`facebook-marketplace`](skills/facebook-marketplace/SKILL.md) | Buy, sell, price, scout, and negotiate on Facebook Marketplace   |
 | [`google-docs`](skills/google-docs/SKILL.md)   | Create and safely edit Google Drive/Docs (Markdown `.md` first)  |
 | [`google-tasks`](skills/google-tasks/SKILL.md) | Add tasks to Google Tasks, linked to the source conversation     |
