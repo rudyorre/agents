@@ -22,33 +22,9 @@ through hype, logo tax, and enshittification.
 
 ## Locating `scripts/research.py`
 
-1. **Preferred:** Set `SKILL_DIR` to the parent directory of the `SKILL.md` path
-   shown when your harness loaded this skill, and run
-   `python3 "$SKILL_DIR/scripts/research.py" ...`.
-2. **Cross-harness fallback** (POSIX / macOS bash 3.2 safe; runs from any CWD):
-
-```bash
-find_research_py() {
-  d="$PWD"
-  while [ "$d" != "/" ]; do
-    for p in "$d/.agents/skills/research-product/scripts/research.py" "$d/.claude/skills/research-product/scripts/research.py"; do
-      [ -f "$p" ] && { printf '%s\n' "$p"; return 0; }
-    done
-    d="$(dirname "$d")"
-  done
-  cs_dir="$(printenv CLAUDE_SKILL_DIR 2>/dev/null || true)"
-  for p in \
-    "${cs_dir:+$cs_dir/scripts/research.py}" \
-    "$HOME/.gemini/config/skills/research-product/scripts/research.py" \
-    "$HOME/.claude/skills/research-product/scripts/research.py" \
-    "${CODEX_HOME:-$HOME/.codex}/skills/research-product/scripts/research.py" \
-    "$HOME/.agents/skills/research-product/scripts/research.py" \
-    "$HOME/agents/skills/research-product/scripts/research.py"; do
-    [ -n "$p" ] && [ -f "$p" ] && { printf '%s\n' "$p"; return 0; }
-  done
-  return 1
-}
-```
+Set `SKILL_DIR` to the parent directory of this `SKILL.md` (fallback:
+`~/agents/skills/research-product`), and run
+`python3 "$SKILL_DIR/scripts/research.py" ...`.
 
 ## Workflow
 
@@ -84,7 +60,7 @@ Run `scripts/research.py` before broad web browsing whenever its subcommands
 apply, so compact structured JSON replaces raw HTML pages:
 
 ```bash
-RES="$(find_research_py)"   # or "$SKILL_DIR/scripts/research.py"
+RES="$SKILL_DIR/scripts/research.py"
 # Tech/software discussions, FOSS alternatives, and electronics repairability:
 python3 "$RES" search "<query>" --sources hn,github,ifixit --limit 5
 # Mandatory for cars (exact NHTSA recalls + ranked owner complaint components):

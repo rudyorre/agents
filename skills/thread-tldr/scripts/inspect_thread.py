@@ -285,14 +285,17 @@ def fetch_inbox_tasks(skip_gws: bool = False) -> tuple[str, list[dict[str, Any]]
     return "ok", items if isinstance(items, list) else []
 
 
-def match_inbox_tasks(tasks: list[dict[str, Any]], session_id: str) -> list[dict[str, str]]:
-    if not session_id:
+def match_inbox_tasks(tasks: list[dict[str, Any]], session_ids: str | list[str]) -> list[dict[str, str]]:
+    if isinstance(session_ids, str):
+        needles = [session_ids.lower()] if session_ids else []
+    else:
+        needles = [s.lower() for s in session_ids if s]
+    if not needles:
         return []
     matches: list[dict[str, str]] = []
-    needle = session_id.lower()
     for t in tasks:
-        notes = str(t.get("notes", ""))
-        if needle in notes.lower():
+        notes = str(t.get("notes", "")).lower()
+        if any(needle in notes for needle in needles):
             matches.append({
                 "id": str(t.get("id", "")),
                 "title": str(t.get("title", "")),
@@ -379,61 +382,74 @@ def check_open_handoffs(session_id: str, handoffs_dir: Path = DEFAULT_HANDOFFS_D
     return hits
 
 
+def candidate_agy_dirs(primary: Path) -> list[Path]:
+    dirs = [primary]
+    t3_root = Path.home() / ".t3" / "userdata" / "providers" / "antigravity"
+    if t3_root.is_dir():
+        for p in sorted(t3_root.glob("*/antigravity-acp")):
+            if p.is_dir() and p not in dirs:
+                dirs.append(p)
+    return dirs
+
+
 def resolve_antigravity_target(app_data_dir: Path, target: str) -> tuple[dict[str, Any] | None, list[dict[str, str]]]:
-    """Resolve UUID, prefix, or title substring against Antigravity local state."""
-    ann_dir = app_data_dir / "annotations"
-    db_path = app_data_dir / "conversation_summaries.db"
+    """Resolve UUID, prefix, or title substring against Antigravity local state (including T3 ACP dirs)."""
     records: dict[str, dict[str, Any]] = {}
+    for data_dir in candidate_agy_dirs(app_data_dir):
+        ann_dir = data_dir / "annotations"
+        db_path = data_dir / "conversation_summaries.db"
+        if ann_dir.is_dir():
+            for p in sorted(ann_dir.glob("*.pbtxt")):
+                cid = p.stem
+                parsed = parse_pbtxt(p.read_text(encoding="utf-8", errors="replace"))
+                records[cid] = {
+                    "id": cid,
+                    "title": parsed.get("title", ""),
+                    "archived": parsed.get("archived", False),
+                    "has_user_view": "last_user_view_time" in parsed,
+                    "last_user_view_time": parsed.get("last_user_view_time"),
+                    "workspace": "",
+                    "last_modified_time": "",
+                    "step_count": 0,
+                    "status": "",
+                    "data_dir": str(data_dir),
+                }
 
-    if ann_dir.is_dir():
-        for p in sorted(ann_dir.glob("*.pbtxt")):
-            cid = p.stem
-            parsed = parse_pbtxt(p.read_text(encoding="utf-8", errors="replace"))
-            records[cid] = {
-                "id": cid,
-                "title": parsed.get("title", ""),
-                "archived": parsed.get("archived", False),
-                "has_user_view": "last_user_view_time" in parsed,
-                "last_user_view_time": parsed.get("last_user_view_time"),
-                "workspace": "",
-                "last_modified_time": "",
-                "step_count": 0,
-                "status": "",
-            }
-
-    if db_path.is_file():
-        con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
-        try:
-            rows = con.execute(
-                "SELECT conversation_id, title, step_count, last_modified_time, "
-                "status, workspace_uris, nesting_depth FROM conversation_summaries"
-            ).fetchall()
-            for cid, title, steps, lmt, status, ws_uris, depth in rows:
-                rec = records.setdefault(
-                    cid,
-                    {
-                        "id": cid,
-                        "title": title or "",
-                        "archived": False,
-                        "has_user_view": False,
-                        "last_user_view_time": None,
-                        "workspace": "",
-                        "last_modified_time": "",
-                        "step_count": 0,
-                        "status": "",
-                    },
-                )
-                if not rec["title"] and title:
-                    rec["title"] = title
-                rec["step_count"] = steps or 0
-                rec["last_modified_time"] = str(lmt or "")
-                rec["status"] = str(status or "")
-                rec["nesting_depth"] = depth or 0
-                ws_list = parse_workspace_uris(ws_uris or "")
-                if ws_list:
-                    rec["workspace"] = ws_list[0]
-        finally:
-            con.close()
+        if db_path.is_file():
+            con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+            try:
+                rows = con.execute(
+                    "SELECT conversation_id, title, step_count, last_modified_time, "
+                    "status, workspace_uris, nesting_depth FROM conversation_summaries"
+                ).fetchall()
+                for cid, title, steps, lmt, status, ws_uris, depth in rows:
+                    rec = records.setdefault(
+                        cid,
+                        {
+                            "id": cid,
+                            "title": title or "",
+                            "archived": False,
+                            "has_user_view": False,
+                            "last_user_view_time": None,
+                            "workspace": "",
+                            "last_modified_time": "",
+                            "step_count": 0,
+                            "status": "",
+                            "data_dir": str(data_dir),
+                        },
+                    )
+                    if not rec["title"] and title:
+                        rec["title"] = title
+                    rec["step_count"] = steps or 0
+                    rec["last_modified_time"] = str(lmt or "")
+                    rec["status"] = str(status or "")
+                    rec["nesting_depth"] = depth or 0
+                    rec.setdefault("data_dir", str(data_dir))
+                    ws_list = parse_workspace_uris(ws_uris or "")
+                    if ws_list:
+                        rec["workspace"] = ws_list[0]
+            finally:
+                con.close()
 
     needle = target.strip().lower()
     if target in records:
@@ -448,10 +464,18 @@ def resolve_antigravity_target(app_data_dir: Path, target: str) -> tuple[dict[st
         return title_hits[0], []
     if len(title_hits) > 1:
         return None, [{"id": r["id"], "title": r["title"]} for r in title_hits[:10]]
-    # Direct brain folder match even if absent from DB/annotations.
-    transcript = app_data_dir / "brain" / target / ".system_generated" / "logs" / "transcript.jsonl"
-    if transcript.is_file():
-        return {"id": target, "title": "", "archived": False, "workspace": "", "last_modified_time": ""}, []
+    # Direct brain folder match across standalone + T3 ACP data dirs.
+    for data_dir in candidate_agy_dirs(app_data_dir):
+        transcript = data_dir / "brain" / target / ".system_generated" / "logs" / "transcript.jsonl"
+        if transcript.is_file():
+            return {
+                "id": target,
+                "title": "",
+                "archived": False,
+                "workspace": "",
+                "last_modified_time": "",
+                "data_dir": str(data_dir),
+            }, []
     return None, []
 
 
@@ -499,6 +523,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("target", nargs="?", help="Conversation ID, prefix, or title substring (omit with --checks-only).")
     parser.add_argument("--checks-only", action="store_true", help="Skip transcript extraction; run reality checks only.")
     parser.add_argument("--conversation", default="", help="Conversation ID when using --checks-only.")
+    parser.add_argument("--thread-id", default="", help="Optional harness thread ID (e.g. T3CODE_THREAD_ID) to match in Inbox.")
     parser.add_argument("--workspace", default="", help="Workspace directory for git/PR checks.")
     parser.add_argument("--harness", choices=("auto", "antigravity", "claude-code", "codex"), default="auto")
     parser.add_argument("--app-data-dir", default=str(DEFAULT_AGY_DIR))
@@ -535,7 +560,8 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
             session_id = rec["id"]
             workspace = workspace or rec.get("workspace", "")
-            transcript = app_data_dir / "brain" / session_id / ".system_generated" / "logs" / "transcript.jsonl"
+            rec_dir = Path(rec.get("data_dir") or app_data_dir)
+            transcript = rec_dir / "brain" / session_id / ".system_generated" / "logs" / "transcript.jsonl"
             turns = extract_antigravity_turns(transcript)
             result.update({
                 "id": session_id,
@@ -595,10 +621,11 @@ def main(argv: list[str] | None = None) -> int:
                 workspace = workspace or rec.get("workspace", "")
 
     inbox_status, inbox_tasks = fetch_inbox_tasks(skip_gws=opts.skip_gws)
+    candidate_ids = [session_id, opts.thread_id or os.environ.get("T3CODE_THREAD_ID", "")]
     result["reality_checks"] = {
         "git": check_git_workspace(workspace, skip_gh=opts.skip_gh) if workspace else None,
         "inbox_status": inbox_status,
-        "existing_inbox_tasks": match_inbox_tasks(inbox_tasks, session_id),
+        "existing_inbox_tasks": match_inbox_tasks(inbox_tasks, candidate_ids),
         "open_handoffs": check_open_handoffs(session_id, handoffs_dir),
     }
     print(json.dumps(result, indent=2))

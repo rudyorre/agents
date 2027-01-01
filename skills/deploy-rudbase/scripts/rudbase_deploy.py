@@ -324,7 +324,7 @@ class CloudflareClient:
         if not idp:
             raise DeployError(
                 "Google Identity Provider is not configured in Cloudflare Zero Trust yet. "
-                "Add Google under https://one.dash.cloudflare.com -> Settings -> Authentication -> Login methods."
+                "Add Google under https://one.dash.cloudflare.com -> Integrations -> Identity providers -> Add new identity provider -> Google."
             )
         team_domain = self.get_access_team_domain(account_id)
 
@@ -484,7 +484,7 @@ def cmd_doctor(settings: dict[str, str], env_file: Path, client_factory=Cloudfla
         )
     elif not google_idp:
         report["next_steps"].append(
-            "Add Google as a Login Method in https://one.dash.cloudflare.com -> Settings -> Authentication -> Login methods."
+            "Add Google under https://one.dash.cloudflare.com -> Integrations -> Identity providers -> Add new identity provider -> Google."
         )
 
     report["ready"] = (
@@ -830,7 +830,6 @@ def merge_manifest(
         summary["added"].append(host)
 
     result = dict(existing)
-    result.setdefault("operator", {"url": "https://rudyorre.com", "domain": "rudyorre.com"})
     result["sites"] = merged_sites
     return result, summary
 
@@ -847,7 +846,7 @@ def cmd_sync_manifest(
     if manifest_path.is_file():
         existing = json.loads(manifest_path.read_text(encoding="utf-8"))
     else:
-        existing = {"operator": {"url": "https://rudyorre.com", "domain": "rudyorre.com"}, "sites": []}
+        existing = {"sites": []}
 
     cf = client_factory(settings["CF_API_TOKEN"])
     zone = settings["CF_ZONE_NAME"]

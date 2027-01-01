@@ -63,8 +63,13 @@ MAX_UNCONFIRMED_SESSIONS = 40
 
 # Agent sessions and check commands get these appended to PATH, since a harness or
 # non-login shell often lacks the user's bin dirs (where node, uv, etc. live).
+# Strip parent harness session env vars so evals run in a clean standalone context.
 EXTRA_PATH = [str(Path.home() / ".local" / "bin"), "/opt/homebrew/bin", "/usr/local/bin"]
-ENV = {**os.environ, "PATH": os.pathsep.join([os.environ.get("PATH", ""), *EXTRA_PATH])}
+STRIP_ENV = {"T3CODE_THREAD_ID", "CLAUDE_CODE_REMOTE_SESSION_ID"}
+ENV = {
+    **{k: v for k, v in os.environ.items() if k not in STRIP_ENV},
+    "PATH": os.pathsep.join([os.environ.get("PATH", ""), *EXTRA_PATH]),
+}
 
 CHECK_TYPES = {
     "response_matches",      # {"pattern": regex}            reply or files it wrote match
@@ -625,11 +630,14 @@ def cmd_run(opts) -> int:
 
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
     run_root = Path(opts.work_dir).expanduser() / f"{skill}-{stamp}"
-    if is_rule(data) and LIVE_GLOBAL_RULES.is_file():
+    if is_rule(data):
         text = (rule_text(data) or "").strip()
-        if text and text in LIVE_GLOBAL_RULES.read_text():
-            print(f"! '{skill}' is already in your live global rules ({LIVE_GLOBAL_RULES}), so every arm"
-                  " has it and the comparison isn't clean.", file=sys.stderr)
+        live_candidates = [LIVE_GLOBAL_RULES, *sorted((Path.home() / ".t3/userdata/providers/antigravity").glob("*/config/AGENTS.md"))]
+        for live_path in live_candidates:
+            if text and live_path.is_file() and text in live_path.read_text():
+                print(f"! '{skill}' is already in your live global rules ({live_path}), so every arm"
+                      " has it and the comparison isn't clean.", file=sys.stderr)
+                break
     guarded = sorted({REPO_DIR, (Path.home() / "agents").resolve()})
     before = snapshot(guarded)
 

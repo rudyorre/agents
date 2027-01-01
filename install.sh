@@ -7,7 +7,10 @@
 # - rules/global.md is linked as each harness's global rules file (e.g. ~/.claude/CLAUDE.md).
 # Keep the main checkout on main (edit in a worktree) so pulls go live immediately.
 #
-# Usage: ./install.sh [--dry-run] [--uninstall]
+# Usage: ./install.sh [--dry-run] [--uninstall] [--sync]
+#
+# --sync fast-forward pulls main (from the main checkout), re-links skills/rules,
+# and removes clean .worktrees/* and local branches already merged into origin/main.
 #
 # Override targets with colon-separated lists (each replaces the defaults for its kind):
 #   SKILLS_TARGETS="$HOME/.claude/skills:/other/skills" RULES_TARGETS="$HOME/.claude/CLAUDE.md" ./install.sh
@@ -30,19 +33,26 @@ DEFAULT_TARGETS=(
 
 DRY_RUN=0
 UNINSTALL=0
+SYNC=0
 
 usage() {
-  sed -n '3,14s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"
+  sed -n '3,17s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"
 }
 
 for arg in "$@"; do
   case "$arg" in
     -n | --dry-run) DRY_RUN=1 ;;
     -u | --uninstall) UNINSTALL=1 ;;
+    -s | --sync) SYNC=1 ;;
     -h | --help) usage; exit 0 ;;
     *) echo "Unknown option: $arg" >&2; usage >&2; exit 2 ;;
   esac
 done
+
+if ((SYNC && UNINSTALL)); then
+  echo "Cannot combine --sync with --uninstall." >&2
+  exit 2
+fi
 
 if ((!UNINSTALL)) && [[ -f "$REPO_DIR/.git" ]]; then
   echo "Refusing to install from a git worktree ($REPO_DIR); run install.sh from the main checkout." >&2
@@ -140,7 +150,45 @@ install_skills() {
   done
 }
 
+sync_repo() {
+  local branch wt wt_branch br
+  branch="$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)"
+  if [[ "$branch" != "main" ]]; then
+    warn "skipping git pull ($REPO_DIR is on '$branch', not 'main')"
+    return 0
+  fi
+  echo "sync $REPO_DIR"
+  run git -C "$REPO_DIR" fetch -q origin --prune
+  run git -C "$REPO_DIR" pull --ff-only
+  if [[ -d "$REPO_DIR/.worktrees" ]]; then
+    for wt in "$REPO_DIR/.worktrees"/*; do
+      [[ -d "$wt" ]] || continue
+      if [[ -n "$(git -C "$wt" status --porcelain 2>/dev/null || true)" ]]; then
+        continue
+      fi
+      wt_branch="$(git -C "$wt" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+      if [[ -n "$wt_branch" && "$wt_branch" != "HEAD" ]] && \
+         git -C "$REPO_DIR" merge-base --is-ancestor "refs/heads/$wt_branch" origin/main 2>/dev/null; then
+        run git -C "$REPO_DIR" worktree remove "$wt"
+        info "removed merged worktree $(basename "$wt")"
+      fi
+    done
+  fi
+  while IFS= read -r br; do
+    [[ -z "$br" || "$br" == "main" ]] && continue
+    # Skip branches still checked out in any worktree.
+    if git -C "$REPO_DIR" worktree list --porcelain | grep -qx "branch refs/heads/$br"; then
+      continue
+    fi
+    run git -C "$REPO_DIR" branch -d "$br"
+  done < <(git -C "$REPO_DIR" branch --merged origin/main --format='%(refname:short)')
+}
+
 shopt -s nullglob
+
+if ((SYNC)); then
+  sync_repo
+fi
 
 # (No mapfile: macOS still ships bash 3.2.)
 skill_targets=()

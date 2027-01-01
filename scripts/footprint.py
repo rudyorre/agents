@@ -12,11 +12,13 @@ Usage:
   scripts/footprint.py                    # report + enforce budgets
   scripts/footprint.py --against main     # also show the change vs a git ref
   scripts/footprint.py --markdown ...     # markdown table (for PRs / CI summaries)
+  scripts/footprint.py --installed        # also inspect non-repo installed skills & MCPs
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import subprocess
 import sys
@@ -88,10 +90,32 @@ def measure(ref: str | None) -> dict:
     }
 
 
+def measure_installed_extras(repo_skills: set[str]) -> tuple[dict[str, int], list[str]]:
+    """Estimate always-on tokens for non-repo skills and list active MCP servers."""
+    extra_skills: dict[str, int] = {}
+    skills_dir = Path.home() / ".gemini" / "config" / "skills"
+    if skills_dir.is_dir():
+        for p in sorted(skills_dir.glob("*/SKILL.md")):
+            name = p.parent.name
+            if name not in repo_skills:
+                extra_skills[name] = tokens(description(p.read_text(encoding="utf-8", errors="replace")))
+    mcps: list[str] = []
+    mcp_cfg = Path.home() / ".gemini" / "config" / "mcp_config.json"
+    if mcp_cfg.is_file():
+        try:
+            servers = json.loads(mcp_cfg.read_text(encoding="utf-8")).get("mcpServers", {})
+            mcps = sorted(k for k, v in servers.items() if isinstance(v, dict) and not v.get("disabled"))
+        except (OSError, json.JSONDecodeError):
+            pass
+    return extra_skills, mcps
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--against", metavar="REF", help="show the change vs this git ref")
     parser.add_argument("--markdown", action="store_true", help="print a markdown table")
+    parser.add_argument("--installed", action="store_true",
+                        help="also report non-repo installed skills and active MCP servers")
     opts = parser.parse_args()
 
     now = measure(None)
@@ -121,6 +145,17 @@ def main() -> int:
         width = max(len(r[0]) for r in rows)
         for label, value, old, budget in rows:
             print(f"  {label:<{width}}  {cell(value, old):>14}  {('/ ' + str(budget)) if budget else ''}")
+
+    if opts.installed:
+        extras, mcps = measure_installed_extras(set(now["skills"].keys()))
+        if extras or mcps:
+            print("\nInstalled outside this repo (not in CI budget):")
+            for name, tok in extras.items():
+                print(f"  extra skill: {name:<24} {tok:>6} tok")
+            if extras:
+                print(f"  effective total (+extras)        {now['total'] + sum(extras.values()):>6} tok")
+            if mcps:
+                print(f"  active MCP servers ({len(mcps)}):         {', '.join(mcps)}")
 
     errors = []
     if now["rules"] > RULES_BUDGET:

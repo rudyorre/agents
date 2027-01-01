@@ -138,8 +138,8 @@ img {{ width: 100%; height: 420px; object-fit: contain; display: block; }}
 figcaption {{ text-align: center; margin-top: 8px; font-weight: 600; }}
 </style></head><body>
 <h1>{html.escape(args.item)}: your photos and the studio versions</h1>
-<p>Check each pair: same item, same marks and wear, nothing added. Use a studio photo first in the listing,
-then all of your own photos.</p>
+<p>Check each pair: same item, same marks and wear, nothing added. Prefer your untouched originals by default—AI-edited
+studio photos can trigger Facebook's "AI content" badge on listings.</p>
 {cells}
 </body></html>
 """

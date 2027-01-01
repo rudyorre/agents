@@ -70,9 +70,10 @@ or archive it.
    `Inactive — open items` and call out the git/PR warning.
 
 3. **Present the TL;DR card (never mutate before approval)**
-   - **Thread:** On Antigravity, link with `[<Title>](conversation://<id>)`; on
-     other harnesses, show `<Title> (\`<id>\`)`. Include age and workspace (if
-     any).
+   - **Thread:** In T3 Code, use the thread's verbatim `link`
+     (`[Title](t3-thread://...)`); in standalone Antigravity IDE, link with
+     `[<Title>](conversation://<id>)`; on other harnesses, show
+     `<Title> (\`<id>\`)`. Include age and workspace (if any).
    - **TL;DR (2–3 bullets):** original goal, what got done, where it stopped.
    - **Reality check:** git/PR status, any existing Google Tasks Inbox item
      matching `source: <harness>/<id>`, and any open handoff (or `Clean / none`).
@@ -95,7 +96,8 @@ or archive it.
      read-before-write with version check, surgical append under the right
      `## Heading`, and report filename, `id`, `webViewLink`, and diff summary.
    - **Archiving:** If the thread is ready to close, include the clickable
-     `[<Title>](conversation://<id>)` shortcut (on Antigravity, remind
+     thread link (in T3 Code, note you can settle it via `t3_thread_organize`
+     or the sidebar settle button; in standalone Antigravity IDE, remind
      `Cmd+Option+A` / `Ctrl+Alt+A` or sidebar archive).
 
 ## Verify

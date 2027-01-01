@@ -63,11 +63,11 @@ direct shortcuts to archive finished threads.
 3. **Evaluate candidates with `thread-tldr`'s rubric**
    - **≤ 5 candidates:** Evaluate directly from the returned excerpts and
      reality checks.
-   - **> 5 candidates:** Fan out in parallel to lightweight subagents (`flash`
-     model, 3–5 threads per subagent). Give each subagent the `thread-tldr`
-     4-state rubric + safety tie-breaker and its slice of candidates, and have
-     it return structured verdicts, 1-line TL;DRs, and drafted Tasks or Doc
-     bullets.
+   - **> 5 candidates:** Fan out in parallel to subagents (3–5 threads per
+     subagent, using the harness default model). Give each subagent the
+     `thread-tldr` 4-state rubric + safety tie-breaker and its slice of
+     candidates, and have it return structured verdicts, 1-line TL;DRs, and
+     drafted Tasks or Doc bullets.
 
 4. **Present one numbered batch-triage report (never mutate before approval)**
    - Group candidates into 4 sections with continuous numbering (`1..N`):
@@ -75,9 +75,10 @@ direct shortcuts to archive finished threads.
      2. **Inactive — open items** *(save to Google Tasks, then archive)*
      3. **Inactive — reference** *(distill to Google Docs, then archive)*
      4. **Active — keep open** *(brief list at the bottom for peace of mind)*
-   - **Clickable shortcuts required:** On Antigravity, format every thread title
-     as `[<Title>](conversation://<id>)` using the `link` from `list_active.py`
-     so the user can jump straight into any thread from the sweep report.
+   - **Clickable shortcuts required:** In T3 Code, format every thread using
+     its verbatim `link` (`[<Title>](t3-thread://...)`) and settle approved
+     threads via `t3_thread_organize`; in standalone Antigravity IDE, use
+     `[<Title>](conversation://<id>)` from `list_active.py`.
    - For each row include: `#`, clickable thread link, age, 1-line TL;DR,
      warning badges (`dirty git`, `open PR`, `already in Inbox`, `open handoff`),
      and the exact proposed Task title/notes or 3–5 Doc takeaway bullets.
@@ -95,11 +96,11 @@ direct shortcuts to archive finished threads.
      `.md`, verify `version` before and after editing, append under a clear
      `## Heading` with `(source: <harness>/<id>)`, and report filename, `id`,
      `webViewLink`, and diff summary.
-   - **Ready to archive:** End with a compact checklist of clickable
-     `[<Title>](conversation://<id>)` shortcuts for every `Dead` thread plus
-     every thread whose tasks/notes were just saved, with a one-line archive
-     shortcut reminder (`Cmd+Option+A` on macOS, `Ctrl+Alt+A` on Linux/Windows,
-     or the sidebar archive button).
+   - **Ready to archive:** End with a compact checklist of clickable thread
+     links for every `Dead` thread plus every thread whose tasks/notes were
+     just saved (in T3 Code, offer to settle them via `t3_thread_organize`; in
+     standalone Antigravity IDE, include the `Cmd+Option+A` / `Ctrl+Alt+A`
+     archive shortcut reminder).
 
 ## Verify
 

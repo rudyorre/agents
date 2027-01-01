@@ -28,33 +28,9 @@ Homebrew** > **contextual registries** (Rust/Go auto; PyPI/npm opt-in) >
 
 ## Locating `scripts/check.py`
 
-1. **Preferred:** Set `SKILL_DIR` to the parent directory of the `SKILL.md`
-   path shown when your harness loaded this skill, and run
-   `python3 "$SKILL_DIR/scripts/check.py" ...` directly through the symlink.
-2. **Cross-harness fallback** (POSIX / macOS bash 3.2 safe; runs from any CWD):
-
-```bash
-find_check_py() {
-  d="$PWD"
-  while [ "$d" != "/" ]; do
-    for p in "$d/.agents/skills/name-project/scripts/check.py" "$d/.claude/skills/name-project/scripts/check.py"; do
-      [ -f "$p" ] && { printf '%s\n' "$p"; return 0; }
-    done
-    d="$(dirname "$d")"
-  done
-  cs_dir="$(printenv CLAUDE_SKILL_DIR 2>/dev/null || true)"
-  for p in \
-    "${cs_dir:+$cs_dir/scripts/check.py}" \
-    "$HOME/.gemini/config/skills/name-project/scripts/check.py" \
-    "$HOME/.claude/skills/name-project/scripts/check.py" \
-    "${CODEX_HOME:-$HOME/.codex}/skills/name-project/scripts/check.py" \
-    "$HOME/.agents/skills/name-project/scripts/check.py" \
-    "$HOME/agents/skills/name-project/scripts/check.py"; do
-    [ -n "$p" ] && [ -f "$p" ] && { printf '%s\n' "$p"; return 0; }
-  done
-  return 1
-}
-```
+Set `SKILL_DIR` to the parent directory of this `SKILL.md` (fallback:
+`~/agents/skills/name-project`), and run
+`python3 "$SKILL_DIR/scripts/check.py" ...`.
 
 ## Workflow
 
@@ -104,8 +80,7 @@ interpreting tiers or edge cases. Run one batch call (use `--stdin` for long
 lists; pass `--registries` / `--domains` only when enabled):
 
 ```bash
-CHECK="$(find_check_py)"   # or "$SKILL_DIR/scripts/check.py"
-python3 "$CHECK" --json --surface <surface> cand1 cand2:alias ...
+python3 "$SKILL_DIR/scripts/check.py" --json --surface <surface> cand1 cand2:alias ...
 ```
 
 Drop `OWNED`, `RED` repo collisions, and `disqualified_reasons` entries (e.g.
@@ -149,7 +124,7 @@ direct vetting (`check "foo"`), run `check.py` on the user's candidates directly
 When the user picks 1–3 finalists, run deep mode:
 
 ```bash
-python3 "$CHECK" deep --json --surface <surface> [--aliases a,b] [--registries ...] [--domains ...] finalist ...
+python3 "$SKILL_DIR/scripts/check.py" deep --json --surface <surface> [--aliases a,b] [--registries ...] [--domains ...] finalist ...
 ```
 
 Inspect exact GitHub match descriptions/stars/recency for domain overlap: **avoid

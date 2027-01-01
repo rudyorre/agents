@@ -38,7 +38,9 @@ python3 "$SKILL_DIR/scripts/rudbase_deploy.py" doctor
   `~/.config/cf-deploy/env`, the Google IdP isn't enabled, or the tunnel isn't
   running yet, walk the user through the missing steps in
   [references/bootstrap.md](references/bootstrap.md) — never guess credentials
-  or bypass access controls.
+  or bypass access controls. When prompting for `CF_API_TOKEN` via a secret
+  input card, wait until the user confirms the token is created and copied so
+  the prompt doesn't time out during multi-step dashboard setup.
 - Once `CF_API_TOKEN` is saved (`chmod 600 ~/.config/cf-deploy/env`), create
   and start the persistent remotely-managed tunnel service once:
 
@@ -68,10 +70,14 @@ What `deploy` does via Cloudflare API v4 (idempotent, zero tunnel restart):
    using the account's Google IdP + an Allow policy for `--email`, and prints
    `TEAM_DOMAIN` and `AUD`.
 
+Warn the user not to browse to a brand-new `<sub>.rudbase.com` URL before
+`deploy` completes — visiting early caches `NXDOMAIN` for Cloudflare's `1800s`
+SOA TTL (especially painful on managed browsers with locked DNS settings).
+
 ### 3. Wire app-level JWT verification (recommended for private apps)
 
 If the app itself supports Cloudflare Access JWT verification (e.g.,
-`offsidian`), configure its env with the printed `TEAM_DOMAIN` and `AUD`, bind
+`glowink`), configure its env with the printed `TEAM_DOMAIN` and `AUD`, bind
 the app to `127.0.0.1:<port>` (removing any Tailnet-only no-auth flag), and
 restart its systemd user unit.
 
@@ -103,7 +109,7 @@ Confirm with the user before running `undeploy`.
 
 Avoid naming new Access-gated subdomains `vault.*` / `login.*` if you want to
 avoid Google Safe Browsing false-positive phishing warnings on brand-new
-login-redirecting subdomains (prefer app names like `offsidian.rudbase.com`, or
+login-redirecting subdomains (prefer app names like `glowink.rudbase.com`, or
 verify `rudbase.com` in Google Search Console to clear false positives).
 
 ## Verify

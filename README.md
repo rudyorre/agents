@@ -27,6 +27,7 @@ git clone git@github.com:rudyorre/agents.git ~/agents && ~/agents/install.sh
 | :---------------- | :-------------------------------------------- |
 | `-n, --dry-run`   | Print what would change without touching disk |
 | `-u, --uninstall` | Remove every link that points into this repo  |
+| `-s, --sync`      | Pull `main`, re-link, and prune merged worktrees/branches |
 
 ## How install works
 

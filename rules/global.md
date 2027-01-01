@@ -12,6 +12,9 @@ sections are managed by `scripts/vendor.py`; don't edit them by hand.
 
 - Work on a branch. Never commit directly to `main` and never force-push
   without asking.
+- Before committing or pushing to an existing feature branch, check whether its
+  PR is already merged or closed; if so, sync `origin/main` and cut a fresh
+  branch.
 - Always open a PR for me to review, and say whether it's LGTM or needs more
   iteration. Don't merge it yourself.
 - Prefix any PR/issue description or comment you write with `[Agent] ` inline
@@ -24,8 +27,9 @@ sections are managed by `scripts/vendor.py`; don't edit them by hand.
 - Format URLs as clickable Markdown links, never wrapped in backticks.
 - Follow the existing conventions of the codebase over personal preferences.
 - If my intent is unclear, ask instead of guessing.
-- Verify changes before calling them done: run the tests, linters, or the code
-  itself.
+- Verify the actual shipped changes before calling them done: run tests,
+  linters, or the code itself, and for UI edits visually check the real served
+  app (not just a prototype or DOM dump).
 
 ## Skills and rules
 

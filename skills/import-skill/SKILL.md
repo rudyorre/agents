@@ -131,4 +131,15 @@ Then finish and verify:
 
 4. Clean up `$STAGE`, commit in `$WT`, push, and open a PR with the **Audit
    Report** (commit SHA, license, findings) and the `footprint.py --markdown`
-   delta in the PR description.
+   delta in the PR description. Note in the PR reply that merging on GitHub
+   won't activate the skill locally until `~/agents/install.sh --sync` (or pull
+   + `install.sh`) runs and a fresh thread starts.
+
+After the user merges, make it live and clean up:
+
+```bash
+"$REPO/install.sh" --sync
+# Or manually:
+# git -C "$REPO" pull --ff-only && "$REPO/install.sh"
+# git -C "$REPO" worktree remove "$WT" && git -C "$REPO" branch -D "import-<name>"
+```
