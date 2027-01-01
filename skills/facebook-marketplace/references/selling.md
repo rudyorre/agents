@@ -29,6 +29,23 @@ store state in `~/.local/share/marketplace/` (or `$MARKETPLACE_HOME`).
    - **Photo order:** clearest full-item shot first, then details/labels/flaws.
 7. Save the listing to `~/.local/share/marketplace/listings/<slug>.md` and
    register the item with `market.py item "<name>" --list <price> --lowest <floor>`.
+8. **Optional browser-assisted draft** (when a connected browser is available
+   and the user asks to draft/post from the harness; otherwise hand over the
+   copy-paste listing):
+   - Open `https://www.facebook.com/marketplace/create/item` (hand back to the
+     user if Facebook asks to log in or verify).
+   - Batch-upload untouched camera originals via
+     `input[type="file"][accept*="image"]`.
+   - Fill Title, Price, and Description (for long descriptions >500 chars, use
+     paste or a higher input timeout and verify the full text wasn't truncated).
+     Category and Condition are custom React comboboxes, not native `<select>`
+     elements—click to open and pick the matching option.
+   - Confirm any **Add AI label** toggle is **OFF**.
+   - Click **Save draft** (stop before **Publish** unless the user explicitly
+     approves publishing live) and share clickable links to the draft edit URL
+     and `https://www.facebook.com/marketplace/you/selling/`. Once live, verify
+     no `"AI content"` badge appeared and run
+     `market.py item "<name>" --status listed`.
 
 ## 2. Scan a room / garage / closet
 
@@ -38,7 +55,13 @@ From room photos, list sellable items, estimate ballpark values with
 Marketplace** (weapons, medical devices, recalls, alcohol, etc.). Highlight
 the top 3 items to list first.
 
-## 3. Studio photos (optional)
+## 3. Studio photos (optional — AI-badge warning)
+
+**Default to untouched camera originals** (inspect backgrounds for people,
+mail, or PII before uploading). Meta's provenance/AI scanners frequently stamp
+listings using AI-edited studio photos with an `"AI content"` badge that hurts
+buyer trust and often requires deleting and relisting to clear. Warn the user
+about this risk before generating AI studio edits.
 
 ```bash
 python3 -I <scripts>/studio.py prep <photos...> --item "<item>"
@@ -47,10 +70,10 @@ python3 -I <scripts>/studio.py check --item "<item>" --flaws "<flaw 1>" ...
 python3 -I <scripts>/studio.py page --item "<item>" orig.jpg=studio-1.jpg
 ```
 
-If an image-editing tool is available, use the prompt from `studio.py prompt`
-(which explicitly preserves every scratch/wear mark). Always run the honesty
-checklist (`studio.py check`) against the original photo—if an edit hides a
-flaw or alters the item, discard it and keep the original.
+If the user still wants AI studio edits, use `studio.py prompt` (which
+explicitly preserves every scratch/wear mark) and run the honesty checklist
+(`studio.py check`) against the original photo—if an edit hides a flaw or
+alters the item, discard it and keep the original.
 
 ## 4. Posting time, relisting, bundles, crossposting & sales
 

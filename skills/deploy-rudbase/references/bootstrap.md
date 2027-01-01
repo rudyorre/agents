@@ -35,8 +35,9 @@ Cloudflare's dashboard again to add or remove `*.rudbase.com` subdomains.
    domain**, rename the random team domain to something clean (e.g.
    `rudbase.cloudflareaccess.com`) **before** setting up Google OAuth.
 2. Go to **Integrations -> Identity providers -> Add new identity provider ->
-   Google** (pick plain **Google** for personal `@gmail.com` accounts, not
-   **Google Workspace**).
+   Google** (signing into Cloudflare itself with Google does **not** configure
+   the Zero Trust Google IdP; pick plain **Google** for personal `@gmail.com`
+   accounts, not **Google Workspace**).
    - Create a Web Application OAuth Client ID in Google Cloud Console with
      authorized redirect URI
      `https://<team>.cloudflareaccess.com/cdn-cgi/access/callback` (add your

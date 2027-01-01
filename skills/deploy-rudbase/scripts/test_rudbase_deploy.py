@@ -288,6 +288,23 @@ class RudbaseDeployTests(unittest.TestCase):
             self.assertEqual(by_url["https://vault.rudbase.com"]["provider"], "devbox")
             self.assertTrue(by_url["https://vault.rudbase.com"]["private"])
 
+    def test_sync_manifest_does_not_inject_removed_operator_key(self) -> None:
+        fake = FakeCloudflare("tok")
+        settings = {
+            "CF_API_TOKEN": "tok",
+            "CF_ZONE_NAME": "rudbase.com",
+            "CF_TUNNEL_NAME": "devbox",
+            "CF_DEFAULT_EMAIL": "owner@example.com",
+            "CF_ACCOUNT_ID": "",
+            "CF_ZONE_ID": "",
+        }
+        with tempfile.TemporaryDirectory() as td:
+            mpath = Path(td) / "sites.json"
+            mpath.write_text(rd.json.dumps({"sites": []}), encoding="utf-8")
+            rd.cmd_sync_manifest(settings, manifest_path=mpath, client_factory=lambda _: fake)
+            written = rd.json.loads(mpath.read_text(encoding="utf-8"))
+            self.assertNotIn("operator", written)
+
 
 if __name__ == "__main__":
     unittest.main()
