@@ -35,10 +35,12 @@ native Markdown (`.md`) files that open directly in Google Docs Markdown mode.
 - **Style:** Clean `## Headings` and concise bullets that read like Rudy's own
   notes. Don't add `[agent]` prefixes.
 - **Source link (optional):** When capturing an idea or note from an agent
-  session, you may tag it with `(source: <harness>/<session-id>)` using the same
-  `<harness>/<session-id>` format as `google-tasks` (matching
-  [hearsay](https://github.com/rudyorre/hearsay) `session_id`). Omit if
-  unavailable; never guess an ID.
+  session, you may tag it with `(source: <url-or-harness/session-id>)` using the
+  same harness-link-first format as `google-tasks` (prefer a clickable
+  conversation URL like `https://app.t3.codes/threads/<env-id>/<thread-id>` in
+  T3 Code, falling back to `<harness>/<session-id>` for
+  [hearsay](https://github.com/rudyorre/hearsay)). Omit if unavailable; never
+  guess a URL or ID.
 - **Scope boundary:** Designed for least-privilege `drive.file` scope (only sees
   and edits files created by `gws`). If an existing doc isn't visible or scopes
   are missing, stop and tell the user rather than escalating OAuth yourself.
